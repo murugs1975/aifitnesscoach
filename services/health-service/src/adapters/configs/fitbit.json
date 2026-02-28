@@ -1,0 +1,87 @@
+{
+  "device_type": "fitbit",
+  "folder_name": "Fitbit",
+  "user_id_columns": ["Id"],
+  "files": {
+    "dailyActivity_merged.csv": "daily_activity",
+    "sleepDay_merged.csv": "sleep_daily",
+    "minuteSleep_merged.csv": "sleep_minute",
+    "heartrate_seconds_merged.csv": "heartrate",
+    "weightLogInfo_merged.csv": "weight_log"
+  },
+  "merge_groups": {
+    "hourly_activity": {
+      "files": [
+        "hourlyCalories_merged.csv",
+        "hourlyIntensities_merged.csv",
+        "hourlySteps_merged.csv"
+      ],
+      "merge_keys": ["Id", "ActivityHour"]
+    },
+    "minute_activity": {
+      "files": [
+        "minuteCaloriesNarrow_merged.csv",
+        "minuteIntensitiesNarrow_merged.csv",
+        "minuteStepsNarrow_merged.csv",
+        "minuteMETsNarrow_merged.csv"
+      ],
+      "merge_keys": ["Id", "ActivityMinute"]
+    }
+  },
+  "columns": {
+    "daily_activity": {
+      "ActivityDate": {"target": "activity_date", "type": "date", "required": true},
+      "TotalSteps": {"target": "total_steps", "type": "int", "default": 0},
+      "TotalDistance": {"target": "total_distance", "type": "decimal", "default": "0"},
+      "TrackerDistance": {"target": "tracker_distance", "type": "decimal", "default": "0"},
+      "LoggedActivitiesDistance": {"target": "logged_activities_distance", "type": "decimal", "default": "0"},
+      "VeryActiveDistance": {"target": "very_active_distance", "type": "decimal", "default": "0"},
+      "ModeratelyActiveDistance": {"target": "moderately_active_distance", "type": "decimal", "default": "0"},
+      "LightActiveDistance": {"target": "light_active_distance", "type": "decimal", "default": "0"},
+      "SedentaryActiveDistance": {"target": "sedentary_active_distance", "type": "decimal", "default": "0"},
+      "VeryActiveMinutes": {"target": "very_active_minutes", "type": "int", "default": 0},
+      "FairlyActiveMinutes": {"target": "fairly_active_minutes", "type": "int", "default": 0},
+      "LightlyActiveMinutes": {"target": "lightly_active_minutes", "type": "int", "default": 0},
+      "SedentaryMinutes": {"target": "sedentary_minutes", "type": "int", "default": 0},
+      "Calories": {"target": "calories", "type": "int", "default": 0}
+    },
+    "sleep_daily": {
+      "SleepDay": {"target": "sleep_day", "type": "date", "required": true},
+      "TotalSleepRecords": {"target": "total_sleep_records", "type": "int", "default": 1},
+      "TotalMinutesAsleep": {"target": "total_minutes_asleep", "type": "int", "default": 0},
+      "TotalTimeInBed": {"target": "total_time_in_bed", "type": "int", "default": 0}
+    },
+    "sleep_minute": {
+      "logId": {"target": "log_id", "type": "int", "required": true},
+      "date": {"target": "recorded_at", "type": "datetime", "required": true},
+      "value": {"target": "sleep_value", "type": "int", "default": 0}
+    },
+    "heartrate": {
+      "Time": {"target": "recorded_at", "type": "datetime", "required": true},
+      "Value": {"target": "bpm", "type": "int", "required": true}
+    },
+    "weight_log": {
+      "Date": {"target": "recorded_at", "type": "datetime", "required": true},
+      "WeightKg": {"target": "weight_kg", "type": "decimal", "required": true},
+      "WeightPounds": {"target": "weight_lbs", "type": "decimal", "required": true},
+      "Fat": {"target": "fat_pct", "type": "decimal", "nullable": true},
+      "BMI": {"target": "bmi", "type": "decimal", "required": true},
+      "IsManualReport": {"target": "is_manual_report", "type": "bool", "default": true},
+      "LogId": {"target": "log_id", "type": "int", "required": true}
+    },
+    "hourly_activity": {
+      "ActivityHour": {"target": "activity_hour", "type": "datetime", "required": true},
+      "StepTotal": {"target": "step_total", "type": "int", "default": 0},
+      "Calories": {"target": "calories", "type": "int", "default": 0},
+      "TotalIntensity": {"target": "total_intensity", "type": "int", "default": 0},
+      "AverageIntensity": {"target": "average_intensity", "type": "decimal", "default": "0"}
+    },
+    "minute_activity": {
+      "ActivityMinute": {"target": "activity_minute", "type": "datetime", "required": true},
+      "Steps": {"target": "steps", "type": "int", "default": 0},
+      "Calories": {"target": "calories", "type": "decimal", "default": "0"},
+      "Intensity": {"target": "intensity", "type": "int", "default": 0},
+      "METs": {"target": "mets", "type": "int", "default": 0}
+    }
+  }
+}

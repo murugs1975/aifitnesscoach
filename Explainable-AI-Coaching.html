@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Explainable AI Coaching - Hybrid Pipeline Architecture</title>
+<style>
+  :root {
+    --sidebar-width: 280px;
+    --amber: #f59e0b;
+    --amber-light: #fef3c7;
+    --purple: #8b5cf6;
+    --purple-light: #ede9fe;
+    --blue: #3b82f6;
+    --blue-light: #dbeafe;
+    --green: #22c55e;
+    --green-light: #dcfce7;
+    --red: #ef4444;
+    --red-light: #fee2e2;
+    --gray-50: #f9fafb;
+    --gray-100: #f3f4f6;
+    --gray-200: #e5e7eb;
+    --gray-300: #d1d5db;
+    --gray-500: #6b7280;
+    --gray-600: #4b5563;
+    --gray-700: #374151;
+    --gray-800: #1f2937;
+    --gray-900: #111827;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    background: var(--gray-50);
+    color: var(--gray-800);
+    line-height: 1.6;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    width: var(--sidebar-width);
+    background: var(--gray-900);
+    color: white;
+    overflow-y: auto;
+    padding: 24px 0;
+    z-index: 100;
+  }
+  .sidebar-title {
+    padding: 0 20px 16px;
+    font-size: 15px;
+    font-weight: 700;
+    color: white;
+    border-bottom: 1px solid rgba(255,255,255,.1);
+    margin-bottom: 12px;
+  }
+  .sidebar-title small { display: block; font-weight: 400; color: var(--gray-300); font-size: 11px; margin-top: 4px; }
+  .sidebar a {
+    display: block;
+    padding: 7px 20px;
+    color: var(--gray-300);
+    text-decoration: none;
+    font-size: 13px;
+    transition: all .15s;
+  }
+  .sidebar a:hover { color: white; background: rgba(255,255,255,.08); }
+  .sidebar a.stage { padding-left: 34px; font-size: 12px; }
+  .sidebar .divider { height: 1px; background: rgba(255,255,255,.08); margin: 8px 20px; }
+  .sidebar .badge {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  .sidebar .badge-amber { background: var(--amber); color: #000; }
+  .sidebar .badge-purple { background: var(--purple); color: #fff; }
+  .sidebar .badge-blue { background: var(--blue); color: #fff; }
+  .sidebar .badge-green { background: var(--green); color: #fff; }
+
+  /* Main content */
+  .main {
+    margin-left: var(--sidebar-width);
+    padding: 32px 48px 80px;
+    max-width: 960px;
+  }
+
+  /* Headings */
+  h1 { font-size: 28px; font-weight: 800; color: var(--gray-900); margin-bottom: 8px; }
+  h1 small { font-weight: 400; font-size: 14px; color: var(--gray-500); display: block; margin-top: 4px; }
+  h2 { font-size: 22px; font-weight: 700; color: var(--gray-900); margin: 40px 0 16px; padding-top: 20px; border-top: 2px solid var(--gray-200); }
+  h3 { font-size: 17px; font-weight: 600; color: var(--gray-800); margin: 24px 0 10px; }
+  h4 { font-size: 14px; font-weight: 600; color: var(--gray-700); margin: 16px 0 8px; }
+
+  p { margin-bottom: 12px; font-size: 14px; }
+  ul, ol { margin: 0 0 12px 24px; font-size: 14px; }
+  li { margin-bottom: 4px; }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 13px; }
+  th { background: var(--gray-100); text-align: left; padding: 8px 12px; font-weight: 600; border-bottom: 2px solid var(--gray-200); }
+  td { padding: 7px 12px; border-bottom: 1px solid var(--gray-200); vertical-align: top; }
+  tr:hover td { background: var(--gray-50); }
+  td code, th code { background: var(--gray-100); padding: 1px 5px; border-radius: 3px; font-size: 12px; }
+
+  /* Code */
+  code { font-family: 'SF Mono', 'Fira Code', Consolas, monospace; font-size: 12.5px; }
+  pre {
+    background: var(--gray-900);
+    color: #e5e7eb;
+    padding: 16px 20px;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin: 12px 0 16px;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  pre code { background: none; padding: 0; color: inherit; }
+  .kw { color: #c084fc; }
+  .str { color: #86efac; }
+  .num { color: #fbbf24; }
+  .cmt { color: #6b7280; font-style: italic; }
+
+  /* Cards */
+  .card {
+    background: white;
+    border: 1px solid var(--gray-200);
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin: 16px 0;
+    box-shadow: 0 1px 3px rgba(0,0,0,.04);
+  }
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .card-header .icon {
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .card-header h3 { margin: 0; }
+  .card-header .time { margin-left: auto; font-size: 12px; color: var(--gray-500); font-weight: 500; }
+
+  /* Stage-specific colors */
+  .stage-rules .icon { background: var(--amber-light); }
+  .stage-ml .icon { background: var(--purple-light); }
+  .stage-rag .icon { background: var(--blue-light); }
+  .stage-llm .icon { background: var(--green-light); }
+  .stage-rules { border-left: 4px solid var(--amber); }
+  .stage-ml { border-left: 4px solid var(--purple); }
+  .stage-rag { border-left: 4px solid var(--blue); }
+  .stage-llm { border-left: 4px solid var(--green); }
+
+  /* Callout boxes */
+  .callout {
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin: 12px 0;
+    font-size: 13px;
+  }
+  .callout-title { font-weight: 600; margin-bottom: 6px; font-size: 13px; }
+  .callout-info { background: var(--blue-light); border: 1px solid #93c5fd; }
+  .callout-warning { background: var(--amber-light); border: 1px solid #fcd34d; }
+  .callout-danger { background: var(--red-light); border: 1px solid #fca5a5; }
+  .callout-success { background: var(--green-light); border: 1px solid #86efac; }
+
+  /* Pipeline diagram */
+  .pipeline-diagram {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: white;
+    border: 1px solid var(--gray-200);
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin: 16px 0;
+    overflow-x: auto;
+  }
+  .pipeline-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    min-width: 100px;
+    text-align: center;
+  }
+  .pipeline-box .time { font-weight: 400; font-size: 10px; margin-top: 2px; opacity: .8; }
+  .pipeline-box .weight { font-weight: 400; font-size: 10px; margin-top: 1px; opacity: .7; }
+  .pipeline-arrow { font-size: 18px; color: var(--gray-300); flex-shrink: 0; }
+  .pipeline-parallel {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .pb-rules { background: var(--amber-light); color: #92400e; }
+  .pb-ml { background: var(--purple-light); color: #5b21b6; }
+  .pb-rag { background: var(--blue-light); color: #1e40af; }
+  .pb-llm { background: var(--green-light); color: #166534; }
+
+  /* Timing bar */
+  .timing-bar {
+    display: flex;
+    height: 24px;
+    border-radius: 6px;
+    overflow: hidden;
+    margin: 10px 0 6px;
+    background: var(--gray-100);
+  }
+  .timing-bar > div {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 600;
+    color: white;
+    transition: width .3s;
+    min-width: 40px;
+  }
+  .tb-rules { background: var(--amber); }
+  .tb-ml { background: var(--purple); }
+  .tb-rag { background: var(--blue); }
+  .tb-llm { background: var(--green); }
+
+  /* Confidence bar */
+  .confidence-bar {
+    height: 14px;
+    background: var(--gray-100);
+    border-radius: 7px;
+    overflow: hidden;
+    margin: 6px 0;
+  }
+  .confidence-fill { height: 100%; border-radius: 7px; transition: width .3s; }
+  .conf-green { background: linear-gradient(90deg, #22c55e, #16a34a); }
+  .conf-amber { background: linear-gradient(90deg, #f59e0b, #d97706); }
+  .conf-red { background: linear-gradient(90deg, #ef4444, #dc2626); }
+
+  /* Formula box */
+  .formula {
+    background: linear-gradient(135deg, #faf5ff, #f0f9ff);
+    border: 1px solid #c4b5fd;
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin: 16px 0;
+  }
+  .formula-title { font-weight: 700; font-size: 14px; margin-bottom: 8px; color: var(--purple); }
+  .formula code { background: white; padding: 2px 8px; border-radius: 4px; border: 1px solid var(--gray-200); }
+
+  /* Badges inline */
+  .badge-inline {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .bi-amber { background: var(--amber-light); color: #92400e; }
+  .bi-purple { background: var(--purple-light); color: #5b21b6; }
+  .bi-blue { background: var(--blue-light); color: #1e40af; }
+  .bi-green { background: var(--green-light); color: #166534; }
+  .bi-red { background: var(--red-light); color: #991b1b; }
+  .bi-gray { background: var(--gray-100); color: var(--gray-700); }
+
+  /* Grid for worked examples */
+  .example-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin: 16px 0;
+  }
+  .example-card {
+    background: white;
+    border: 1px solid var(--gray-200);
+    border-radius: 8px;
+    padding: 16px;
+  }
+  .example-card h4 { margin-top: 0; }
+
+  /* Degradation matrix */
+  .deg-row { display: flex; gap: 12px; margin: 10px 0; align-items: stretch; }
+  .deg-col {
+    flex: 1;
+    background: white;
+    border: 1px solid var(--gray-200);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 12px;
+  }
+  .deg-col h4 { font-size: 12px; margin-bottom: 6px; }
+
+  /* Prompt sections */
+  .prompt-sections {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0 12px;
+  }
+  .prompt-badge {
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 500;
+    background: var(--gray-100);
+    color: var(--gray-700);
+    border: 1px solid var(--gray-200);
+  }
+
+  /* Risk bars */
+  .risk-bar-group { margin: 8px 0; }
+  .risk-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 6px 0;
+    font-size: 13px;
+  }
+  .risk-label { width: 120px; color: var(--gray-600); }
+  .risk-track { flex: 1; height: 10px; background: var(--gray-100); border-radius: 5px; overflow: hidden; }
+  .risk-fill { height: 100%; border-radius: 5px; }
+  .risk-value { width: 40px; text-align: right; font-weight: 600; font-size: 13px; }
+
+  /* Worked example */
+  .worked {
+    background: white;
+    border: 2px solid var(--purple);
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin: 16px 0;
+  }
+  .worked-title { color: var(--purple); font-weight: 700; font-size: 15px; margin-bottom: 12px; }
+  .worked table td:first-child { font-weight: 500; }
+
+  @media (max-width: 900px) {
+    .sidebar { display: none; }
+    .main { margin-left: 0; padding: 20px; }
+    .example-grid { grid-template-columns: 1fr; }
+    .deg-row { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Sidebar Navigation -->
+<nav class="sidebar">
+  <div class="sidebar-title">
+    Explainable AI Coaching
+    <small>Hybrid Pipeline Architecture</small>
+  </div>
+  <a href="#summary">Executive Summary</a>
+  <a href="#architecture">Pipeline Architecture</a>
+  <div class="divider"></div>
+  <a href="#rules" class="stage"><span class="badge badge-amber">1</span> Rules Engine</a>
+  <a href="#ml" class="stage"><span class="badge badge-purple">2</span> ML Predictions</a>
+  <a href="#rag" class="stage"><span class="badge badge-blue">3</span> RAG Retrieval</a>
+  <a href="#llm" class="stage"><span class="badge badge-green">4</span> LLM Generation</a>
+  <div class="divider"></div>
+  <a href="#confidence">Confidence Formula</a>
+  <a href="#worked-example">Worked Example (77%)</a>
+  <a href="#ui">Explainability UI</a>
+  <a href="#schema">Data Schema</a>
+  <a href="#degradation">Graceful Degradation</a>
+  <a href="#defaults">Default Values</a>
+  <a href="#sources">Source File Index</a>
+</nav>
+
+<!-- Main Content -->
+<div class="main">
+
+<!-- Executive Summary -->
+<section id="summary">
+<h1>Explainable AI Coaching <small>Hybrid Pipeline Architecture - Technical Reference</small></h1>
+
+<p>The AI Fitness Coach uses a <strong>Hybrid AI Pipeline</strong> combining four distinct intelligence layers to produce personalized, safe, and evidence-based coaching responses. Every response includes a complete <strong>explainability audit trail</strong> &mdash; users can click <em>"How was this generated?"</em> to inspect exactly what data, rules, predictions, and knowledge informed the AI's answer.</p>
+
+<div class="callout callout-info">
+  <div class="callout-title">Key Differentiator</div>
+  This is not a single-model chatbot. It is a multi-stage orchestration pipeline where each stage operates independently with its own fallback mechanism, ensuring the pipeline <strong>never fully fails</strong> &mdash; it degrades gracefully with reduced confidence, communicated transparently to the user.
+</div>
+
+<!-- Pipeline visual -->
+<div class="pipeline-diagram">
+  <div class="pipeline-box pb-rules">
+    Rules<br>Engine
+    <span class="time">572ms</span>
+    <span class="weight">15%</span>
+  </div>
+  <div class="pipeline-arrow">&rarr;</div>
+  <div class="pipeline-parallel">
+    <div class="pipeline-box pb-ml">
+      ML Predictions
+      <span class="time">185ms</span>
+      <span class="weight">25%</span>
+    </div>
+    <div class="pipeline-box pb-rag">
+      RAG Retrieval
+      <span class="time">37ms</span>
+      <span class="weight">20%</span>
+    </div>
+  </div>
+  <div class="pipeline-arrow">&rarr;</div>
+  <div class="pipeline-box pb-llm">
+    LLM<br>Generation
+    <span class="time">2,529ms</span>
+    <span class="weight">40%</span>
+  </div>
+  <div class="pipeline-arrow">&rarr;</div>
+  <div class="pipeline-box" style="background:var(--gray-100);color:var(--gray-700);">
+    Response<br>+ Explanation
+    <span class="time">3,287ms total</span>
+  </div>
+</div>
+
+<!-- Timing bar -->
+<h4>Pipeline Timing (3,287ms total)</h4>
+<div class="timing-bar">
+  <div class="tb-rules" style="width:17.4%">572ms</div>
+  <div class="tb-ml" style="width:5.6%">185ms</div>
+  <div class="tb-rag" style="width:1.1%">37ms</div>
+  <div class="tb-llm" style="width:76.9%">2,529ms</div>
+</div>
+<p style="font-size:12px;color:var(--gray-500)">
+  <span class="badge-inline bi-amber">Rules 572ms</span>
+  <span class="badge-inline bi-purple">ML 185ms</span>
+  <span class="badge-inline bi-blue">RAG 37ms</span>
+  <span class="badge-inline bi-green">LLM 2,529ms</span>
+</p>
+
+<!-- Confidence -->
+<h4>Confidence: 77%</h4>
+<div class="confidence-bar"><div class="confidence-fill conf-green" style="width:77%"></div></div>
+<p style="font-size:12px;color:var(--gray-500)">Rules: 0.20/0.20 | ML: n/a (redistributed) | RAG: 0.04/0.27 (rel: 50%) [fallback] | LLM: 0.53/0.53 &Rightarrow; 77%</p>
+</section>
+
+<!-- Architecture -->
+<section id="architecture">
+<h2>Pipeline Architecture</h2>
+
+<h3>Orchestration Sequence</h3>
+<p><strong>Source:</strong> <code>services/coaching-service/src/services/ai_orchestrator.py</code> &mdash; <code>generate_coaching_response()</code></p>
+
+<table>
+  <tr><th>Step</th><th>Stage</th><th>Execution</th><th>Purpose</th></tr>
+  <tr><td>1</td><td><span class="badge-inline bi-amber">Rules Engine</span></td><td>Sequential (first)</td><td>Safety gate &mdash; must complete before other stages</td></tr>
+  <tr><td>2</td><td><span class="badge-inline bi-purple">ML Predictions</span></td><td>Parallel with RAG</td><td>10 personalized prediction models</td></tr>
+  <tr><td>3</td><td><span class="badge-inline bi-blue">RAG Retrieval</span></td><td>Parallel with ML</td><td>Vector search for relevant knowledge</td></tr>
+  <tr><td>2.5</td><td><span class="badge-inline bi-amber">Re-eval Rules</span></td><td>After ML completes</td><td>ML-dependent rules (fatigue thresholds, etc.)</td></tr>
+  <tr><td>4</td><td><span class="badge-inline bi-green">LLM Generation</span></td><td>Sequential (last)</td><td>Needs all prior context to generate response</td></tr>
+  <tr><td>5</td><td><span class="badge-inline bi-gray">Confidence</span></td><td>Post-pipeline</td><td>Weighted score from all stage results</td></tr>
+</table>
+
+<h3>Timing Measurement</h3>
+<p>Every stage is individually timed and produces a <code>PipelineStageResult</code>:</p>
+<pre><code><span class="kw">class</span> PipelineStageResult:
+    stage_name: <span class="str">str</span>       <span class="cmt"># "rules_engine", "ml_insights", "rag_context", "llm_generation"</span>
+    success: <span class="str">bool</span>          <span class="cmt"># Did the stage complete without error?</span>
+    duration_ms: <span class="str">float</span>     <span class="cmt"># Wall-clock time for this stage</span>
+    error_message: <span class="str">str</span>    <span class="cmt"># Error details if stage failed</span>
+    fallback_used: <span class="str">bool</span>   <span class="cmt"># True if fallback data was used</span></code></pre>
+
+<h3>Context Enrichment (Pre-Pipeline)</h3>
+<p>Before the pipeline runs, the orchestrator queries PostgreSQL for the user's complete profile:</p>
+<ul>
+  <li>Basic profile (fitness level, goals, fitness targets)</li>
+  <li>Detailed goals with progress percentages</li>
+  <li>Latest weight and body composition</li>
+  <li>7-day activity averages (steps, calories, active minutes)</li>
+  <li>7-day sleep averages</li>
+  <li>Recent workout history (last 5 sessions)</li>
+  <li>Recent nutrition entries (last 5 meals)</li>
+  <li>Health summary trends</li>
+</ul>
+</section>
+
+<!-- Stage 1: Rules -->
+<section id="rules">
+<h2>Stage 1: Rules Engine</h2>
+
+<div class="card stage-rules">
+  <div class="card-header">
+    <div class="icon">&#x1F6E1;</div>
+    <div>
+      <h3>Safety &amp; Constraints</h3>
+      <p style="font-size:12px;color:var(--gray-500);margin:0">Weight: 15% | Quality: always 1.0 | Runs FIRST</p>
+    </div>
+    <span class="time">572ms</span>
+  </div>
+  <p>The Rules Engine is the <strong>safety gate</strong> &mdash; it runs first to identify health constraints, safety warnings, and blocked actions before any advice is generated.</p>
+</div>
+
+<h3>How Rules Are Evaluated</h3>
+<ol>
+  <li><strong>Fetch active rules</strong> from the Rules Service (PostgreSQL, ordered by priority 1&ndash;100, where 1 = highest)</li>
+  <li><strong>Flatten context</strong> into a nested dict with dotted paths (e.g., <code>user.health.injuries</code>)</li>
+  <li><strong>Evaluate each rule's condition</strong> using one of 16 operators with recursive AND/OR groups</li>
+  <li><strong>Return results:</strong> triggered rules, safety warnings, blocked actions, modifications</li>
+</ol>
+
+<h3>16 Condition Operators</h3>
+<table>
+  <tr><th>Operator</th><th>Description</th><th>Example</th></tr>
+  <tr><td><code>eq</code></td><td>Equals</td><td><code>fitness_level eq "beginner"</code></td></tr>
+  <tr><td><code>ne</code></td><td>Not equals</td><td><code>has_injury ne false</code></td></tr>
+  <tr><td><code>gt</code> / <code>lt</code></td><td>Greater / less than</td><td><code>workout.duration gt 60</code></td></tr>
+  <tr><td><code>gte</code> / <code>lte</code></td><td>Greater/less or equal</td><td><code>fatigue_level gte 0.8</code></td></tr>
+  <tr><td><code>contains</code></td><td>Substring match</td><td><code>goals contains "weight loss"</code></td></tr>
+  <tr><td><code>not_contains</code></td><td>Substring not present</td><td><code>allergies not_contains "gluten"</code></td></tr>
+  <tr><td><code>in</code> / <code>not_in</code></td><td>Value in/not in set</td><td><code>fitness_level in ["beginner"]</code></td></tr>
+  <tr><td><code>exists</code> / <code>not_exists</code></td><td>Field present/missing</td><td><code>injuries exists</code></td></tr>
+  <tr><td><code>starts_with</code> / <code>ends_with</code></td><td>Prefix/suffix match</td><td><code>email ends_with "@example.com"</code></td></tr>
+  <tr><td><code>matches</code></td><td>Regex match</td><td><code>name matches "^[A-Z]"</code></td></tr>
+  <tr><td><code>between</code></td><td>Range check</td><td><code>age between [18, 65]</code></td></tr>
+</table>
+
+<h3>8 Rule Categories</h3>
+<table>
+  <tr><th>Category</th><th>Description</th><th>Applies To</th></tr>
+  <tr><td><code>health_constraints</code></td><td>User health limitations</td><td>All contexts</td></tr>
+  <tr><td><code>safety_rules</code></td><td>Workout safety checks</td><td>All contexts</td></tr>
+  <tr><td><code>personalization_rules</code></td><td>User preference rules</td><td>All contexts</td></tr>
+  <tr><td><code>nutrition_rules</code></td><td>Dietary guidance</td><td>Nutrition only</td></tr>
+  <tr><td><code>safety</code> / <code>wellness</code> / <code>engagement</code> / <code>personalization</code></td><td>Additional categories</td><td>Varies</td></tr>
+</table>
+
+<h3>Priority &rarr; Severity Mapping</h3>
+<table>
+  <tr><th>Priority Range</th><th>Severity</th><th>Meaning</th></tr>
+  <tr><td>1&ndash;25</td><td><span class="badge-inline bi-red">CRITICAL</span></td><td>Must be addressed immediately</td></tr>
+  <tr><td>26&ndash;60</td><td><span class="badge-inline bi-amber">WARNING</span></td><td>Should be communicated</td></tr>
+  <tr><td>61&ndash;100</td><td><span class="badge-inline bi-blue">INFO</span></td><td>Informational guidance</td></tr>
+</table>
+
+<h3>Fallback: 4 Hardcoded Safety Rules</h3>
+<div class="callout callout-warning">
+  <div class="callout-title">When Rules Service is Unavailable</div>
+  <p>These 4 hardcoded rules activate automatically, plus a general safety warning.</p>
+</div>
+
+<table>
+  <tr><th>Rule ID</th><th>Name</th><th>Severity</th><th>Condition</th><th>Message</th></tr>
+  <tr><td><code>rule_medical_disclaimer</code></td><td>Medical Disclaimer</td><td><span class="badge-inline bi-blue">INFO</span></td><td><code>always</code></td><td>Consult with a healthcare professional...</td></tr>
+  <tr><td><code>rule_injury_check</code></td><td>Injury Check</td><td><span class="badge-inline bi-amber">WARNING</span></td><td><code>has_injury</code></td><td>You have an active injury. Recommendations modified.</td></tr>
+  <tr><td><code>rule_high_fatigue</code></td><td>High Fatigue</td><td><span class="badge-inline bi-amber">WARNING</span></td><td><code>fatigue_high</code></td><td>Consider a rest day or light recovery workout.</td></tr>
+  <tr><td><code>rule_injury_risk</code></td><td>Injury Risk Alert</td><td><span class="badge-inline bi-red">CRITICAL</span></td><td><code>injury_risk_high</code></td><td>Injury risk elevated. Reduce workout intensity.</td></tr>
+</table>
+
+<p><strong>Source:</strong> <code>services/coaching-service/src/services/rules_engine.py</code> lines 668&ndash;720</p>
+</section>
+
+<!-- Stage 2: ML -->
+<section id="ml">
+<h2>Stage 2: ML Predictions</h2>
+
+<div class="card stage-ml">
+  <div class="card-header">
+    <div class="icon">&#x1F9E0;</div>
+    <div>
+      <h3>10 Prediction Models</h3>
+      <p style="font-size:12px;color:var(--gray-500);margin:0">Weight: 25% | Quality: data_quality_score (0.0-1.0) | Runs PARALLEL with RAG</p>
+    </div>
+    <span class="time">185ms</span>
+  </div>
+  <p>The ML Prediction Service analyzes user health data (wearable devices, workout history, nutrition logs) to generate personalized insights via 10 distinct prediction models.</p>
+</div>
+
+<h3>10 Predictions</h3>
+<table>
+  <tr><th>#</th><th>Prediction</th><th>Algorithm</th><th>Default</th></tr>
+  <tr><td>1</td><td><strong>Fatigue</strong></td><td>TRIMP-based training load</td><td>Score: 0, Trend: "stable"</td></tr>
+  <tr><td>2</td><td><strong>Injury Risk</strong></td><td>ACWR analysis</td><td>Level: "low", Score: 0.0</td></tr>
+  <tr><td>3</td><td><strong>Readiness</strong></td><td>Weighted ensemble (0-100)</td><td>Score: 50, "moderate"</td></tr>
+  <tr><td>4</td><td><strong>Recovery</strong></td><td>Workout-type-based estimation</td><td>24 hours</td></tr>
+  <tr><td>5</td><td><strong>Anomalies</strong></td><td>Statistical detection</td><td>Detected: false</td></tr>
+  <tr><td>6</td><td><strong>Sleep Quality</strong></td><td>Duration &times; efficiency scoring</td><td>Score: 50</td></tr>
+  <tr><td>7</td><td><strong>Goal Progress</strong></td><td>Progress forecasting</td><td>On-track: 0%</td></tr>
+  <tr><td>8</td><td><strong>Calorie Balance</strong></td><td>Burn vs. intake analysis</td><td>Class: "unknown"</td></tr>
+  <tr><td>9</td><td><strong>Workout Adherence</strong></td><td>Plan completion tracking</td><td>Score: 0, Completion: 0%</td></tr>
+  <tr><td>10</td><td><strong>Weight Trend</strong></td><td>Linear regression</td><td>Rate: 0.0, Class: "stable"</td></tr>
+</table>
+
+<h3>Readiness Score Formula</h3>
+<div class="formula">
+  <div class="formula-title">Readiness = HRV(25%) + Sleep(25%) + Recovery(20%) + TrainingLoad(15%) + Baseline(15%)</div>
+  <table>
+    <tr><th>Component</th><th>Weight</th><th>Calculation</th><th>Default</th></tr>
+    <tr><td>HRV</td><td>25%</td><td>Current HRV vs 14-day rolling average</td><td>65</td></tr>
+    <tr><td>Sleep</td><td>25%</td><td>Last night quality &times; duration adequacy (8h ideal)</td><td>65</td></tr>
+    <tr><td>Recovery</td><td>20%</td><td>Hours since last workout &div; expected recovery</td><td>65</td></tr>
+    <tr><td>Training Load</td><td>15%</td><td>Inverse of acute TRIMP-based fatigue</td><td>65</td></tr>
+    <tr><td>Baseline</td><td>15%</td><td>Fitness level score + consistency bonus</td><td>By level</td></tr>
+  </table>
+  <h4 style="margin-top:12px">Baseline Scores by Fitness Level</h4>
+  <p>
+    <span class="badge-inline bi-purple">Elite: 85</span>
+    <span class="badge-inline bi-blue">Advanced: 75</span>
+    <span class="badge-inline bi-green">Intermediate: 65</span>
+    <span class="badge-inline bi-amber">Beginner: 55</span>
+  </p>
+</div>
+
+<h3>Data Quality Score</h3>
+<div class="formula">
+  <div class="formula-title">quality = 0.3 + 0.7 &times; (populated_predictions / 10)</div>
+  <p>Base <strong>0.3</strong> (service responded) + up to <strong>0.7</strong> based on how many of 10 predictions have meaningful data (differ from defaults).</p>
+  <table>
+    <tr><th>Populated Predictions</th><th>Quality Score</th></tr>
+    <tr><td>10/10 (all real data)</td><td>1.0 (100%)</td></tr>
+    <tr><td>5/10</td><td>0.65 (65%)</td></tr>
+    <tr><td>0/10 (service up, no data)</td><td>0.3 (30%)</td></tr>
+    <tr><td>Service unavailable</td><td>0.0 (0%)</td></tr>
+  </table>
+</div>
+
+<h3>Fallback Values (ML Service Unavailable)</h3>
+<div class="callout callout-danger">
+  <div class="callout-title">Conservative Defaults</div>
+  <table style="margin:8px 0 0">
+    <tr><td>Optimal Intensity</td><td><strong>60%</strong></td></tr>
+    <tr><td>Recommended Duration</td><td><strong>30 minutes</strong></td></tr>
+    <tr><td>Injury Risk</td><td><strong>30%</strong></td></tr>
+    <tr><td>Fatigue Level</td><td><strong>30%</strong></td></tr>
+    <tr><td>Recovery Status</td><td><strong>70%</strong></td></tr>
+    <tr><td>Overall Status</td><td><strong>"unknown"</strong></td></tr>
+    <tr><td>Alert</td><td><strong>"ML predictions unavailable"</strong></td></tr>
+    <tr><td>confidence_score</td><td><strong>0.0</strong></td></tr>
+  </table>
+</div>
+
+<h4>Risk Assessment Visualization (ML Tab)</h4>
+<div class="risk-bar-group" style="max-width:400px">
+  <div class="risk-bar-row">
+    <span class="risk-label">Injury Risk</span>
+    <div class="risk-track"><div class="risk-fill" style="width:30%;background:var(--red)"></div></div>
+    <span class="risk-value">30%</span>
+  </div>
+  <div class="risk-bar-row">
+    <span class="risk-label">Fatigue Level</span>
+    <div class="risk-track"><div class="risk-fill" style="width:30%;background:var(--amber)"></div></div>
+    <span class="risk-value">30%</span>
+  </div>
+  <div class="risk-bar-row">
+    <span class="risk-label">Recovery Status</span>
+    <div class="risk-track"><div class="risk-fill" style="width:70%;background:var(--green)"></div></div>
+    <span class="risk-value">70%</span>
+  </div>
+</div>
+
+<p><strong>Source:</strong> <code>services/ml-prediction-service/src/services/prediction_engine.py</code>, <code>services/coaching-service/src/services/ml_client.py</code></p>
+</section>
+
+<!-- Stage 3: RAG -->
+<section id="rag">
+<h2>Stage 3: RAG Knowledge Retrieval</h2>
+
+<div class="card stage-rag">
+  <div class="card-header">
+    <div class="icon">&#x1F4DA;</div>
+    <div>
+      <h3>Vector Search + Knowledge Base</h3>
+      <p style="font-size:12px;color:var(--gray-500);margin:0">Weight: 20% | Quality: avg relevance score | Runs PARALLEL with ML</p>
+    </div>
+    <span class="time">37ms</span>
+  </div>
+  <p>RAG grounds the LLM's response in curated fitness knowledge via semantic vector similarity search, rather than relying solely on the model's training data.</p>
+</div>
+
+<h3>Embedding &amp; Vector Search</h3>
+<table>
+  <tr><th>Parameter</th><th>Value</th></tr>
+  <tr><td>Embedding Model (Production)</td><td>Vertex AI <code>text-embedding-004</code></td></tr>
+  <tr><td>Embedding Model (Fallback)</td><td>Local <code>sentence-transformers/all-mpnet-base-v2</code></td></tr>
+  <tr><td>Vector Dimensions</td><td>768</td></tr>
+  <tr><td>Vector Store</td><td>PostgreSQL + pgvector extension</td></tr>
+  <tr><td>Distance Metric</td><td>Cosine distance</td></tr>
+  <tr><td>Similarity Formula</td><td><code>similarity = 1 - (embedding &lt;=&gt; query_vector)</code></td></tr>
+  <tr><td>Default Similarity Threshold</td><td>0.7 (70%)</td></tr>
+  <tr><td>Max Context Length</td><td>4,000 characters</td></tr>
+</table>
+
+<h3>Document Processing</h3>
+<table>
+  <tr><th>Parameter</th><th>Default</th></tr>
+  <tr><td>Chunk Size</td><td>500 characters</td></tr>
+  <tr><td>Chunk Overlap</td><td>50 characters</td></tr>
+  <tr><td>Splitting Strategy</td><td>Sentence-aware (regex: <code>(?&lt;=[.!?])\s+</code>)</td></tr>
+  <tr><td>Max Chunks/Document</td><td>1,000</td></tr>
+  <tr><td>Supported Formats</td><td>.pdf, .docx, .txt, .md</td></tr>
+  <tr><td>Max File Size</td><td>50 MB</td></tr>
+  <tr><td>Cache TTL</td><td>5 minutes (in-memory)</td></tr>
+</table>
+
+<h3>Fallback Knowledge (4 Context-Specific Sets)</h3>
+<div class="callout callout-warning">
+  <div class="callout-title">When Knowledge Service is Unavailable</div>
+  <p>Returns hardcoded knowledge with <code>relevance_score: 0.5</code>, <code>source: "system_fallback"</code></p>
+</div>
+
+<table>
+  <tr><th>Context</th><th>Trigger Keywords</th><th>Key Content</th></tr>
+  <tr><td><strong>Workout</strong></td><td>"workout", "exercise", "training"</td><td>Warm up 5-10 min, compound movements, 48h rest, proper form, cool down, hydration</td></tr>
+  <tr><td><strong>Nutrition</strong></td><td>"nutrition", "diet", "eat", "food"</td><td>Balanced diet, 0.7-1g protein/lb, hydration, whole foods, meal timing, calorie targets</td></tr>
+  <tr><td><strong>Recovery</strong></td><td>"recovery", "rest", "sleep"</td><td>7-9h sleep, rest days, active recovery, stress management, nutrition for recovery</td></tr>
+  <tr><td><strong>General</strong></td><td>Default (no keyword match)</td><td>Consistency, balance, realistic goals, track progress, consult professionals</td></tr>
+</table>
+
+<p><strong>Source:</strong> <code>services/knowledge-service/src/services/retrieval_service.py</code>, <code>services/coaching-service/src/services/knowledge_client.py</code></p>
+</section>
+
+<!-- Stage 4: LLM -->
+<section id="llm">
+<h2>Stage 4: LLM Generation</h2>
+
+<div class="card stage-llm">
+  <div class="card-header">
+    <div class="icon">&#x2728;</div>
+    <div>
+      <h3>Natural Language Response</h3>
+      <p style="font-size:12px;color:var(--gray-500);margin:0">Weight: 40% | Quality: always 1.0 | Runs LAST (uses all prior context)</p>
+    </div>
+    <span class="time">2,529ms</span>
+  </div>
+  <p>The LLM synthesizes all prior context (rules, ML predictions, RAG knowledge, user profile) into a natural-language coaching response.</p>
+</div>
+
+<h3>Provider Configuration</h3>
+<table>
+  <tr><th>Provider</th><th>Model</th><th>Status</th></tr>
+  <tr><td>Vertex AI</td><td><code>gemini-1.5-flash</code></td><td><span class="badge-inline bi-green">Production</span></td></tr>
+  <tr><td>Google Generative AI</td><td><code>gemini-1.5-flash</code></td><td>Supported</td></tr>
+  <tr><td>OpenAI</td><td><code>gpt-4o</code></td><td>Supported</td></tr>
+  <tr><td>Grok (xAI)</td><td><code>grok-beta</code></td><td>Supported</td></tr>
+</table>
+
+<h3>7-Section Structured Prompt</h3>
+<p>Every prompt includes these traceable sections, shown as badges in the Explainability UI:</p>
+<div class="prompt-sections">
+  <span class="prompt-badge">&#9312; system_instruction</span>
+  <span class="prompt-badge">&#9313; user_context</span>
+  <span class="prompt-badge">&#9314; safety_constraints</span>
+  <span class="prompt-badge">&#9315; ml_insights</span>
+  <span class="prompt-badge">&#9316; rag_knowledge</span>
+  <span class="prompt-badge">&#9317; user_question</span>
+  <span class="prompt-badge">&#9318; instructions</span>
+</div>
+
+<table>
+  <tr><th>Section</th><th>Contents</th></tr>
+  <tr><td><strong>1. System Instruction</strong></td><td>Safety-first, evidence-based guidance role + context-specific instructions</td></tr>
+  <tr><td><strong>2. User Context</strong></td><td>Fitness level, goals, targets, weight, activity, sleep, workouts, nutrition</td></tr>
+  <tr><td><strong>3. Safety Constraints</strong></td><td>Blocked actions, warnings, health constraints, modifications (from Rules)</td></tr>
+  <tr><td><strong>4. Personalized Insights</strong></td><td>All 10 ML predictions, recommendations, risk factors, optimal intensity</td></tr>
+  <tr><td><strong>5. Relevant Knowledge</strong></td><td>Top 3 RAG results with source citations</td></tr>
+  <tr><td><strong>6. User Question</strong></td><td>Original query text</td></tr>
+  <tr><td><strong>7. Instructions</strong></td><td>Response format, address safety first, be actionable, recommendation JSON tags</td></tr>
+</table>
+
+<h3>Recommendation Extraction</h3>
+<p>The LLM is instructed to output structured recommendations between XML tags. The orchestrator extracts via regex:</p>
+<pre><code>pattern = r<span class="str">"&lt;recommendations&gt;\s*(.*?)\s*&lt;/recommendations&gt;"</span>
+<span class="cmt"># Parsed into: [{"type":"workout","title":"...","description":"...","details":{}}]</span></code></pre>
+
+<h3>LLM Fallback</h3>
+<p>When the LLM provider is unavailable, a response is assembled from:</p>
+<ol>
+  <li>Safety warnings (from Rules Engine)</li>
+  <li>RAG context (knowledge base content)</li>
+  <li>ML recommendations (prediction-based advice)</li>
+  <li>Generic context-specific guidance</li>
+</ol>
+
+<h3>Default Disclaimers</h3>
+<div class="callout callout-info">
+  <div class="callout-title">Always Appended to Every Response</div>
+  <ol>
+    <li>"This advice is for informational purposes only and not a substitute for professional medical advice."</li>
+    <li>"Consult with a healthcare professional before starting any new exercise or nutrition program."</li>
+  </ol>
+</div>
+
+<p><strong>Source:</strong> <code>services/coaching-service/src/services/llm_service.py</code></p>
+</section>
+
+<!-- Confidence Formula -->
+<section id="confidence">
+<h2>Confidence Scoring Formula</h2>
+
+<p><strong>Source:</strong> <code>services/coaching-service/src/services/ai_orchestrator.py</code> lines 892&ndash;995, <code>services/coaching-service/src/utils/config.py</code> lines 92&ndash;97</p>
+
+<h3>Configurable Weights</h3>
+<table>
+  <tr><th>Stage</th><th>Weight</th><th>Rationale</th></tr>
+  <tr><td><span class="badge-inline bi-amber">Rules Engine</span></td><td><strong>0.15</strong> (15%)</td><td>Binary pass/fail &mdash; always succeeds or uses fallback</td></tr>
+  <tr><td><span class="badge-inline bi-purple">ML Predictions</span></td><td><strong>0.25</strong> (25%)</td><td>Data-dependent &mdash; quality varies by user data availability</td></tr>
+  <tr><td><span class="badge-inline bi-blue">RAG Context</span></td><td><strong>0.20</strong> (20%)</td><td>Relevance-dependent &mdash; quality varies by knowledge base coverage</td></tr>
+  <tr><td><span class="badge-inline bi-green">LLM Generation</span></td><td><strong>0.40</strong> (40%)</td><td>Largest contributor &mdash; generates the actual response</td></tr>
+  <tr><td><span class="badge-inline bi-red">Fallback Factor</span></td><td><strong>0.30</strong></td><td>Multiplier applied when a stage uses fallback data</td></tr>
+</table>
+
+<h3>Per-Stage Contribution Formula</h3>
+<div class="formula">
+  <div class="formula-title">For each pipeline stage:</div>
+<pre style="background:transparent;color:var(--gray-800);padding:0;margin:8px 0"><code><span class="kw">IF</span> stage completely unavailable (ML with data_quality = 0):
+    contribution = <span class="num">0</span>    <span class="cmt"># weight redistributed to others</span>
+
+<span class="kw">ELSE IF</span> stage used fallback:
+    contribution = weight &times; <span class="num">0.3</span> &times; quality_factor
+
+<span class="kw">ELSE IF</span> stage succeeded:
+    contribution = weight &times; quality_factor
+
+<span class="kw">ELSE</span> (stage failed):
+    contribution = <span class="num">0</span></code></pre>
+</div>
+
+<h3>Quality Factors by Stage</h3>
+<table>
+  <tr><th>Stage</th><th>Quality Factor</th><th>Range</th><th>How Computed</th></tr>
+  <tr><td>Rules Engine</td><td>Always <code>1.0</code></td><td>1.0</td><td>Binary &mdash; rules either evaluated or used fallback</td></tr>
+  <tr><td>ML Predictions</td><td><code>data_quality_score</code></td><td>0.0&ndash;1.0</td><td><code>0.3 + 0.7 &times; (populated / 10)</code></td></tr>
+  <tr><td>RAG Context</td><td>Avg relevance</td><td>0.0&ndash;1.0</td><td>Mean similarity score of retrieved chunks</td></tr>
+  <tr><td>LLM Generation</td><td>Always <code>1.0</code></td><td>1.0</td><td>Binary &mdash; LLM generated or used fallback</td></tr>
+</table>
+
+<h3>ML Weight Redistribution</h3>
+<p>When ML is <strong>completely unavailable</strong> (fallback + data_quality = 0.0), its weight is proportionally redistributed:</p>
+<pre><code><span class="cmt">Original weights:</span> Rules=<span class="num">0.15</span>, ML=<span class="num">0.25</span>, RAG=<span class="num">0.20</span>, LLM=<span class="num">0.40</span>
+
+<span class="cmt">ML unavailable &rarr; redistribute 0.25:</span>
+  Rules: <span class="num">0.15</span> + <span class="num">0.25</span> &times; (<span class="num">0.15</span>/<span class="num">0.75</span>) = <span class="num">0.15</span> + <span class="num">0.05</span>  = <span class="num">0.200</span>
+  RAG:   <span class="num">0.20</span> + <span class="num">0.25</span> &times; (<span class="num">0.20</span>/<span class="num">0.75</span>) = <span class="num">0.20</span> + <span class="num">0.067</span> = <span class="num">0.267</span>
+  LLM:   <span class="num">0.40</span> + <span class="num">0.25</span> &times; (<span class="num">0.40</span>/<span class="num">0.75</span>) = <span class="num">0.40</span> + <span class="num">0.133</span> = <span class="num">0.533</span>
+  ML:    <span class="num">0.000</span></code></pre>
+
+<h3>Final Confidence</h3>
+<pre><code>confidence = max(<span class="num">0.1</span>, min(<span class="num">1.0</span>, sum(all_contributions)))
+<span class="cmt"># Clamped to [10%, 100%] &mdash; minimum 10% ensures UI always shows something</span></code></pre>
+</section>
+
+<!-- Worked Example -->
+<section id="worked-example">
+<h2>Worked Example: 77% Confidence</h2>
+
+<div class="worked">
+  <div class="worked-title">Production Example: "give fitness suggestions" (general context)</div>
+
+  <h4>Step 1: Determine Stage Status</h4>
+  <table>
+    <tr><th>Stage</th><th>Success</th><th>Fallback?</th><th>Quality</th><th>Notes</th></tr>
+    <tr><td><span class="badge-inline bi-amber">Rules</span></td><td>Yes</td><td>No</td><td>1.0</td><td>No rules triggered (no health constraints detected)</td></tr>
+    <tr><td><span class="badge-inline bi-purple">ML</span></td><td>Yes</td><td>Yes</td><td>0.0</td><td>ML service unavailable, data_quality = 0.0</td></tr>
+    <tr><td><span class="badge-inline bi-blue">RAG</span></td><td>Yes</td><td>Yes</td><td>0.50</td><td>Used system_fallback "General Fitness Guidelines"</td></tr>
+    <tr><td><span class="badge-inline bi-green">LLM</span></td><td>Yes</td><td>No</td><td>1.0</td><td>gemini-1.5-flash generated successfully</td></tr>
+  </table>
+
+  <h4>Step 2: ML Weight Redistribution</h4>
+  <p>ML is completely unavailable (fallback + data_quality = 0.0) &rarr; redistribute 0.25:</p>
+  <table>
+    <tr><th>Stage</th><th>Original Weight</th><th>Redistributed Weight</th></tr>
+    <tr><td>Rules</td><td>0.15</td><td><strong>0.200</strong></td></tr>
+    <tr><td>ML</td><td>0.25</td><td><strong>0.000</strong></td></tr>
+    <tr><td>RAG</td><td>0.20</td><td><strong>0.267</strong></td></tr>
+    <tr><td>LLM</td><td>0.40</td><td><strong>0.533</strong></td></tr>
+  </table>
+
+  <h4>Step 3: Calculate Per-Stage Contributions</h4>
+  <table>
+    <tr><th>Stage</th><th>Formula</th><th>Earned</th></tr>
+    <tr><td><span class="badge-inline bi-amber">Rules</span></td><td>0.200 &times; 1.0 = <strong>0.20</strong></td><td>0.20</td></tr>
+    <tr><td><span class="badge-inline bi-purple">ML</span></td><td>Redistributed</td><td>0.00</td></tr>
+    <tr><td><span class="badge-inline bi-blue">RAG</span></td><td>0.267 &times; 0.3 &times; 0.50 = <strong>0.04</strong></td><td>0.04</td></tr>
+    <tr><td><span class="badge-inline bi-green">LLM</span></td><td>0.533 &times; 1.0 = <strong>0.53</strong></td><td>0.53</td></tr>
+  </table>
+
+  <h4>Step 4: Final Score</h4>
+  <p style="font-size:16px;font-weight:700">
+    Total = 0.20 + 0.00 + 0.04 + 0.53 = <span style="color:var(--green)">0.77 = 77%</span>
+  </p>
+
+  <h4>Breakdown String</h4>
+  <p><code>Rules: 0.20/0.20 | ML: n/a (redistributed) | RAG: 0.04/0.27 (rel: 50%) [fallback] | LLM: 0.53/0.53 =&gt; 77%</code></p>
+</div>
+
+<h3>Additional Scenarios</h3>
+<div class="example-grid">
+  <div class="example-card">
+    <h4>Best Case (~98%)</h4>
+    <p style="font-size:12px">All stages succeed with rich data</p>
+    <table style="font-size:12px">
+      <tr><td>Rules</td><td>0.15 &times; 1.0</td><td><strong>0.15</strong></td></tr>
+      <tr><td>ML</td><td>0.25 &times; 1.0</td><td><strong>0.25</strong></td></tr>
+      <tr><td>RAG</td><td>0.20 &times; 0.90</td><td><strong>0.18</strong></td></tr>
+      <tr><td>LLM</td><td>0.40 &times; 1.0</td><td><strong>0.40</strong></td></tr>
+      <tr><td colspan="2"><strong>Total</strong></td><td><strong style="color:var(--green)">0.98 (98%)</strong></td></tr>
+    </table>
+  </div>
+  <div class="example-card">
+    <h4>Worst Case (~22%)</h4>
+    <p style="font-size:12px">All stages use fallback</p>
+    <table style="font-size:12px">
+      <tr><td>Rules</td><td>0.20 &times; 0.3 &times; 1.0</td><td><strong>0.06</strong></td></tr>
+      <tr><td>ML</td><td>Redistributed</td><td><strong>0.00</strong></td></tr>
+      <tr><td>RAG</td><td>0.27 &times; 0.3 &times; 0.15</td><td><strong>0.01</strong></td></tr>
+      <tr><td>LLM</td><td>0.53 &times; 0.3 &times; 1.0</td><td><strong>0.16</strong></td></tr>
+      <tr><td colspan="2"><strong>Total</strong></td><td><strong style="color:var(--amber)">0.23 (23%)</strong></td></tr>
+    </table>
+  </div>
+</div>
+</section>
+
+<!-- Explainability UI -->
+<section id="ui">
+<h2>Explainability UI</h2>
+
+<p><strong>Source:</strong> <code>apps/ai-fitness-coach/src/pages/CoachingChatPage.tsx</code></p>
+
+<h3>Trigger</h3>
+<p>Every AI response includes an info button: <strong>"How was this generated?"</strong> (visible when <code>message.metadata.has_explanation === true</code>)</p>
+
+<h3>API Call</h3>
+<pre><code>GET /chat/{userId}/messages/{messageId}/explanation
+<span class="cmt"># Cached with staleTime: Infinity (explanations are immutable)</span></code></pre>
+
+<h3>5-Tab Modal</h3>
+<table>
+  <tr><th>Tab</th><th>Icon</th><th>Contents</th></tr>
+  <tr><td><strong>Overview</strong></td><td>BookOpen</td><td>Pipeline timing bar, confidence meter, user profile, goals, health constraints, recent activity/sleep/workouts/nutrition</td></tr>
+  <tr><td><strong>Rules</strong></td><td>Shield</td><td>Triggered rules count, rule details (name, severity, condition, action, message), safety warnings, blocked actions, evaluation time</td></tr>
+  <tr><td><strong>ML Insights</strong></td><td>Brain</td><td>Insights summary, key recommendations, readiness score, workout prediction bars, risk assessment bars, data quality %, ML confidence %</td></tr>
+  <tr><td><strong>RAG Sources</strong></td><td>Database</td><td>Results count, retrieval time, document titles with relevance scores, source tags, sources referenced</td></tr>
+  <tr><td><strong>LLM</strong></td><td>Sparkles</td><td>Provider name, model name, generation time, prompt sections (as badges), context summary, fallback warnings</td></tr>
+</table>
+
+<h3>Visual Components</h3>
+
+<h4>Pipeline Timing Bar</h4>
+<p>Color-coded proportional bar showing time per stage. Fallback stages at 50% opacity.</p>
+<table>
+  <tr><th>Stage</th><th>Color</th><th>CSS</th></tr>
+  <tr><td>Rules Engine</td><td style="background:var(--amber);color:white;padding:2px 12px;border-radius:4px">Amber</td><td><code>bg-amber-500</code></td></tr>
+  <tr><td>ML Insights</td><td style="background:var(--purple);color:white;padding:2px 12px;border-radius:4px">Purple</td><td><code>bg-purple-500</code></td></tr>
+  <tr><td>RAG Context</td><td style="background:var(--blue);color:white;padding:2px 12px;border-radius:4px">Blue</td><td><code>bg-blue-500</code></td></tr>
+  <tr><td>LLM Generation</td><td style="background:var(--green);color:white;padding:2px 12px;border-radius:4px">Green</td><td><code>bg-green-500</code></td></tr>
+</table>
+
+<h4>Confidence Meter Color Coding</h4>
+<table>
+  <tr><th>Range</th><th>Color</th><th>Visual</th></tr>
+  <tr><td>&ge; 70%</td><td>Green</td><td><div style="width:200px;height:12px;background:var(--gray-100);border-radius:6px"><div style="width:85%;height:100%;background:var(--green);border-radius:6px"></div></div></td></tr>
+  <tr><td>40&ndash;70%</td><td>Amber</td><td><div style="width:200px;height:12px;background:var(--gray-100);border-radius:6px"><div style="width:55%;height:100%;background:var(--amber);border-radius:6px"></div></div></td></tr>
+  <tr><td>&lt; 40%</td><td>Red</td><td><div style="width:200px;height:12px;background:var(--gray-100);border-radius:6px"><div style="width:25%;height:100%;background:var(--red);border-radius:6px"></div></div></td></tr>
+</table>
+</section>
+
+<!-- Schema -->
+<section id="schema">
+<h2>PipelineExplanation Data Schema</h2>
+
+<p><strong>Backend:</strong> <code>services/coaching-service/src/models/ai_models.py</code><br>
+<strong>Frontend:</strong> <code>apps/ai-fitness-coach/src/types/chat.ts</code></p>
+
+<pre><code><span class="kw">interface</span> PipelineExplanation {
+  <span class="cmt">// What was asked</span>
+  input_query: <span class="str">string</span>;                    <span class="cmt">// "give fitness suggestions"</span>
+  context_type: <span class="str">string</span>;                   <span class="cmt">// "general" | "workout" | "nutrition" | "recovery"</span>
+
+  <span class="cmt">// What data was used</span>
+  user_profile_used: {
+    fitness_level, goals, fitness_targets, detailed_goals,
+    latest_weight, recent_activity, recent_sleep,
+    recent_workouts, recent_nutrition, health_trends_7d
+  };
+  health_data_used: {
+    medical_conditions: <span class="str">string</span>[];
+    injuries: <span class="str">string</span>[];
+    allergies: <span class="str">string</span>[];
+    dietary_restrictions: <span class="str">string</span>[];
+  };
+
+  <span class="cmt">// Stage 1: Rules</span>
+  rules_explanation: {
+    constraints_evaluated, triggered_rules[], safety_warnings[],
+    blocked_actions[], modifications, evaluation_time_ms
+  };
+
+  <span class="cmt">// Stage 2: ML Predictions</span>
+  ml_explanation: {
+    insights_summary, key_recommendations[], data_quality_score,
+    confidence_score, workout_prediction?, risk_assessment?,
+    fatigue?, injury_risk?, readiness?, recovery?, anomalies?,
+    sleep_quality?, goal_progress?, calorie_balance?,
+    workout_adherence?, weight_trend?, predictions_summary?
+  };
+
+  <span class="cmt">// Stage 3: RAG</span>
+  rag_explanation: {
+    search_results[{ id, title, content, source, relevance_score }],
+    sources_used[], retrieval_time_ms, total_results_found,
+    combined_context_preview
+  };
+
+  <span class="cmt">// Stage 4: LLM</span>
+  llm_explanation: {
+    provider, model_name, prompt_sections_included[],
+    prompt_context_summary
+  };
+
+  <span class="cmt">// Pipeline metadata</span>
+  pipeline_stages: [{ stage_name, success, duration_ms, error_message?, fallback_used }];
+  confidence_score: <span class="num">number</span>;               <span class="cmt">// 0.77</span>
+  confidence_breakdown: <span class="str">string</span>;           <span class="cmt">// "Rules: 0.20/0.20 | ML: n/a | ..."</span>
+  total_response_time_ms: <span class="num">number</span>;        <span class="cmt">// 3287</span>
+}</code></pre>
+</section>
+
+<!-- Graceful Degradation -->
+<section id="degradation">
+<h2>Graceful Degradation Matrix</h2>
+
+<div class="callout callout-success">
+  <div class="callout-title">Design Principle</div>
+  The pipeline <strong>always produces a response</strong>. Reduced confidence is communicated transparently via the explainability UI, but the system never shows an error page for a coaching query.
+</div>
+
+<table>
+  <tr><th>Stage</th><th>Normal</th><th>When Unavailable</th><th>Fallback</th><th>Confidence Impact</th></tr>
+  <tr>
+    <td><span class="badge-inline bi-amber">Rules</span></td>
+    <td>Evaluates active rules from PostgreSQL</td>
+    <td>Rules service down</td>
+    <td>4 hardcoded safety rules + disclaimer</td>
+    <td>Earned &times; 0.3</td>
+  </tr>
+  <tr>
+    <td><span class="badge-inline bi-purple">ML</span></td>
+    <td>10 predictions from user data</td>
+    <td>ML service down</td>
+    <td>Conservative defaults (intensity 60%, risk 30%)</td>
+    <td>Weight redistributed (0 contribution)</td>
+  </tr>
+  <tr>
+    <td><span class="badge-inline bi-blue">RAG</span></td>
+    <td>Vector search via pgvector</td>
+    <td>Knowledge service down</td>
+    <td>Context-specific hardcoded knowledge</td>
+    <td>Earned &times; 0.3 &times; relevance(0.5)</td>
+  </tr>
+  <tr>
+    <td><span class="badge-inline bi-green">LLM</span></td>
+    <td>Gemini generates response</td>
+    <td>LLM provider down</td>
+    <td>Assembled from warnings + RAG + ML + generic</td>
+    <td>Earned &times; 0.3</td>
+  </tr>
+</table>
+
+<h3>Degradation Scenarios</h3>
+<table>
+  <tr><th>Scenario</th><th>Working Stages</th><th>Confidence</th><th>User Experience</th></tr>
+  <tr><td><strong>All healthy</strong></td><td>All 4</td><td style="color:var(--green);font-weight:600">85-100%</td><td>Full personalized response with all data</td></tr>
+  <tr><td><strong>ML unavailable</strong></td><td>Rules + RAG + LLM</td><td style="color:var(--green);font-weight:600">60-80%</td><td>Conservative defaults, weight redistributed</td></tr>
+  <tr><td><strong>ML + RAG down</strong></td><td>Rules + LLM</td><td style="color:var(--amber);font-weight:600">45-65%</td><td>LLM generates from rules + profile only</td></tr>
+  <tr><td><strong>Only LLM works</strong></td><td>LLM (others fallback)</td><td style="color:var(--amber);font-weight:600">25-45%</td><td>LLM generates with reduced context</td></tr>
+  <tr><td><strong>All fallback</strong></td><td>None (all fallback)</td><td style="color:var(--red);font-weight:600">10-25%</td><td>Basic safety-focused response from templates</td></tr>
+</table>
+</section>
+
+<!-- Default Values -->
+<section id="defaults">
+<h2>Default Values Reference</h2>
+
+<h3>ML Prediction Defaults (No User Data)</h3>
+<table>
+  <tr><th>Parameter</th><th>Default Value</th><th>Source</th></tr>
+  <tr><td>Fatigue Score</td><td>0</td><td><code>ml_client.py:239</code></td></tr>
+  <tr><td>Injury Risk Level</td><td>"low"</td><td><code>ml_client.py:247</code></td></tr>
+  <tr><td>Injury ACWR</td><td>1.0</td><td><code>ml_client.py:249</code></td></tr>
+  <tr><td>Readiness Score</td><td>50</td><td><code>ml_client.py:255</code></td></tr>
+  <tr><td>Recovery Hours</td><td>24</td><td><code>ml_client.py:263</code></td></tr>
+  <tr><td>Sleep Quality Score</td><td>50</td><td><code>ml_client.py:278</code></td></tr>
+  <tr><td>Goal On-Track %</td><td>0%</td><td><code>ml_client.py:287</code></td></tr>
+  <tr><td>Calorie Balance Class</td><td>"unknown"</td><td><code>ml_client.py:297</code></td></tr>
+  <tr><td>Adherence Score</td><td>0</td><td><code>ml_client.py:302</code></td></tr>
+  <tr><td>Weight Rate</td><td>0.0 kg/week</td><td><code>ml_client.py:311</code></td></tr>
+</table>
+
+<h3>ML Fallback Defaults (Service Unavailable)</h3>
+<table>
+  <tr><th>Parameter</th><th>Default Value</th><th>Source</th></tr>
+  <tr><td>Workout Intensity</td><td>0.6 (60%)</td><td><code>ml_client.py:329</code></td></tr>
+  <tr><td>Workout Duration</td><td>30 minutes</td><td><code>ml_client.py:330</code></td></tr>
+  <tr><td>Injury Risk</td><td>0.3 (30%)</td><td><code>ml_client.py:334</code></td></tr>
+  <tr><td>Fatigue Level</td><td>0.3 (30%)</td><td><code>ml_client.py:336</code></td></tr>
+  <tr><td>Recovery Status</td><td>0.7 (70%)</td><td><code>ml_client.py:337</code></td></tr>
+  <tr><td>Overall Status</td><td>"unknown"</td><td><code>ml_client.py:355</code></td></tr>
+  <tr><td>confidence_score</td><td>0.0</td><td><code>ml_client.py:359</code></td></tr>
+</table>
+
+<h3>RAG Fallback Defaults</h3>
+<table>
+  <tr><th>Parameter</th><th>Default Value</th><th>Source</th></tr>
+  <tr><td>Relevance Score</td><td>0.5 (50%)</td><td><code>knowledge_client.py:249</code></td></tr>
+  <tr><td>Source</td><td>"system_fallback"</td><td><code>knowledge_client.py:248</code></td></tr>
+  <tr><td>Title</td><td>"General Fitness Guidelines"</td><td><code>knowledge_client.py:245</code></td></tr>
+  <tr><td>ID</td><td>"fallback_general"</td><td><code>knowledge_client.py:244</code></td></tr>
+</table>
+
+<h3>Confidence Configuration</h3>
+<table>
+  <tr><th>Parameter</th><th>Default Value</th><th>Source</th></tr>
+  <tr><td>CONFIDENCE_WEIGHT_RULES</td><td>0.15</td><td><code>config.py:93</code></td></tr>
+  <tr><td>CONFIDENCE_WEIGHT_ML</td><td>0.25</td><td><code>config.py:94</code></td></tr>
+  <tr><td>CONFIDENCE_WEIGHT_RAG</td><td>0.20</td><td><code>config.py:95</code></td></tr>
+  <tr><td>CONFIDENCE_WEIGHT_LLM</td><td>0.40</td><td><code>config.py:96</code></td></tr>
+  <tr><td>CONFIDENCE_FALLBACK_FACTOR</td><td>0.30</td><td><code>config.py:97</code></td></tr>
+  <tr><td>Confidence Minimum</td><td>0.10 (10%)</td><td><code>ai_orchestrator.py:992</code></td></tr>
+  <tr><td>Confidence Maximum</td><td>1.00 (100%)</td><td><code>ai_orchestrator.py:992</code></td></tr>
+</table>
+
+<h3>Recovery Base Hours by Workout Type</h3>
+<table>
+  <tr><th>Workout Type</th><th>Recovery Hours</th></tr>
+  <tr><td>Strength</td><td>48</td></tr>
+  <tr><td>HIIT</td><td>36</td></tr>
+  <tr><td>Cardio</td><td>24</td></tr>
+  <tr><td>Flexibility</td><td>12</td></tr>
+  <tr><td>Default</td><td>24</td></tr>
+</table>
+
+<h3>Readiness Baseline by Fitness Level</h3>
+<table>
+  <tr><th>Level</th><th>Baseline Score</th></tr>
+  <tr><td>Elite</td><td>85</td></tr>
+  <tr><td>Advanced</td><td>75</td></tr>
+  <tr><td>Intermediate</td><td>65</td></tr>
+  <tr><td>Beginner</td><td>55</td></tr>
+</table>
+</section>
+
+<!-- Source File Index -->
+<section id="sources">
+<h2>Source File Index</h2>
+
+<table>
+  <tr><th>File Path</th><th>Component</th></tr>
+  <tr><td><code>services/coaching-service/src/services/ai_orchestrator.py</code></td><td>Pipeline orchestration, confidence calculation, explanation building</td></tr>
+  <tr><td><code>services/coaching-service/src/services/llm_service.py</code></td><td>Prompt construction (7 sections), LLM provider abstraction, fallback</td></tr>
+  <tr><td><code>services/coaching-service/src/services/ml_client.py</code></td><td>ML client, data quality scoring, prediction parsing, ML fallback</td></tr>
+  <tr><td><code>services/coaching-service/src/services/knowledge_client.py</code></td><td>RAG client, 4 context-specific fallback knowledge sets</td></tr>
+  <tr><td><code>services/coaching-service/src/services/rules_engine.py</code></td><td>Rules client, 4 hardcoded safety rules, severity mapping</td></tr>
+  <tr><td><code>services/coaching-service/src/utils/config.py</code></td><td>Confidence weights (0.15/0.25/0.20/0.40), fallback factor (0.3)</td></tr>
+  <tr><td><code>services/coaching-service/src/models/ai_models.py</code></td><td>PipelineExplanation, PipelineStageResult, CoachingResponse models</td></tr>
+  <tr><td><code>services/coaching-service/src/api/coaching_ai.py</code></td><td>API endpoint, user profile enrichment</td></tr>
+  <tr><td><code>services/rules-service/src/services/rules_service.py</code></td><td>Rules evaluation engine, 16 operators, condition groups</td></tr>
+  <tr><td><code>services/knowledge-service/src/services/retrieval_service.py</code></td><td>pgvector search, RAG context assembly, caching</td></tr>
+  <tr><td><code>services/knowledge-service/src/services/embedding_service.py</code></td><td>Vertex AI + local sentence-transformers embedding</td></tr>
+  <tr><td><code>services/knowledge-service/src/services/ingestion_service.py</code></td><td>Document chunking, embedding, indexing pipeline</td></tr>
+  <tr><td><code>services/ml-prediction-service/src/services/prediction_engine.py</code></td><td>10 prediction models, readiness ensemble, recovery calculation</td></tr>
+  <tr><td><code>apps/ai-fitness-coach/src/pages/CoachingChatPage.tsx</code></td><td>Explainability modal UI (5 tabs, timing bar, confidence meter)</td></tr>
+  <tr><td><code>apps/ai-fitness-coach/src/types/chat.ts</code></td><td>PipelineExplanation TypeScript interface</td></tr>
+  <tr><td><code>apps/ai-fitness-coach/src/hooks/useChat.ts</code></td><td>useMessageExplanation React Query hook</td></tr>
+  <tr><td><code>apps/ai-fitness-coach/src/services/chat-service.ts</code></td><td>getMessageExplanation API client</td></tr>
+</table>
+</section>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,1990 @@
+openapi: 3.0.3
+info:
+  title: Admin Service API
+  description: |
+    Administrative API for the AI Fitness Coach platform.
+
+    **Access Control**: All endpoints require authentication via Firebase Auth token
+    and the `admin` role. Requests without valid admin credentials will receive
+    HTTP 401 (Unauthorized) or HTTP 403 (Forbidden) responses.
+
+    **Audit Logging**: All operations are logged to the audit trail for compliance
+    and traceability purposes.
+  version: 1.0.0
+  contact:
+    name: AI Fitness Coach Team
+    email: admin@aifitnesscoach.com
+  license:
+    name: Proprietary
+    url: https://aifitnesscoach.com/terms
+
+servers:
+  - url: http://localhost:8007
+    description: Local development server
+  - url: https://api.aifitnesscoach.com
+    description: Production server
+
+tags:
+  - name: Users
+    description: User management operations
+  - name: AI Prompts
+    description: AI prompt configuration
+  - name: Rules Engine
+    description: Rules engine configuration
+  - name: Knowledge Base
+    description: Knowledge base document management
+  - name: Analytics
+    description: System analytics and reporting
+  - name: System
+    description: System health and administration
+  - name: Audit
+    description: Audit log access
+
+security:
+  - BearerAuth: []
+
+paths:
+  /admin/users:
+    get:
+      tags:
+        - Users
+      summary: List all users
+      description: |
+        Retrieve a paginated list of all users in the system.
+        Supports filtering by status, role, and search by email/name.
+
+        **Required Role**: admin
+      operationId: listUsers
+      parameters:
+        - name: page
+          in: query
+          description: Page number (1-indexed)
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          description: Number of items per page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: status
+          in: query
+          description: Filter by user status
+          schema:
+            type: string
+            enum: [active, inactive, suspended]
+        - name: role
+          in: query
+          description: Filter by user role
+          schema:
+            type: string
+            enum: [user, admin, super_admin]
+        - name: search
+          in: query
+          description: Search by email or name
+          schema:
+            type: string
+        - name: sort_by
+          in: query
+          description: Field to sort by
+          schema:
+            type: string
+            enum: [created_at, email, name, last_active]
+            default: created_at
+        - name: sort_order
+          in: query
+          description: Sort order
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/users/{id}:
+    get:
+      tags:
+        - Users
+      summary: Get user details
+      description: |
+        Retrieve detailed information about a specific user including
+        profile data, activity history, and account status.
+
+        **Required Role**: admin
+      operationId: getUser
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: User ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    put:
+      tags:
+        - Users
+      summary: Update user status
+      description: |
+        Update a user's account status or role. This operation is logged
+        to the audit trail.
+
+        **Required Role**: admin (for status changes), super_admin (for role changes)
+      operationId: updateUser
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: User ID
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdateRequest'
+      responses:
+        '200':
+          description: User updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/ai/prompts:
+    get:
+      tags:
+        - AI Prompts
+      summary: List AI prompts
+      description: |
+        Retrieve all AI prompts with optional filtering by category and status.
+
+        **Required Role**: admin
+      operationId: listPrompts
+      parameters:
+        - name: category
+          in: query
+          description: Filter by prompt category
+          schema:
+            type: string
+            enum: [workout, nutrition, motivation, onboarding, general]
+        - name: status
+          in: query
+          description: Filter by prompt status
+          schema:
+            type: string
+            enum: [active, inactive, draft]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromptListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      tags:
+        - AI Prompts
+      summary: Create new prompt
+      description: |
+        Create a new AI prompt. The prompt will be created in 'draft' status
+        by default and must be explicitly activated.
+
+        **Required Role**: admin
+      operationId: createPrompt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromptCreateRequest'
+      responses:
+        '201':
+          description: Prompt created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prompt'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/ai/prompts/{id}:
+    put:
+      tags:
+        - AI Prompts
+      summary: Update prompt
+      description: |
+        Update an existing AI prompt. Changes are versioned and the previous
+        version is preserved in history.
+
+        **Required Role**: admin
+      operationId: updatePrompt
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Prompt ID
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromptUpdateRequest'
+      responses:
+        '200':
+          description: Prompt updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prompt'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/ai/rules:
+    get:
+      tags:
+        - Rules Engine
+      summary: List all rules
+      description: |
+        Retrieve a paginated list of all rules in the rules engine.
+        Supports filtering by status, category, tags, and text search.
+
+        **Required Role**: admin
+      operationId: listRules
+      parameters:
+        - name: status
+          in: query
+          description: Filter by rule status
+          schema:
+            $ref: '#/components/schemas/RuleStatus'
+        - name: category
+          in: query
+          description: Filter by rule category
+          schema:
+            $ref: '#/components/schemas/RuleCategory'
+        - name: tags
+          in: query
+          description: Filter by tags (multiple values allowed)
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+        - name: search
+          in: query
+          description: Search in rule name and description
+          schema:
+            type: string
+            maxLength: 100
+        - name: page
+          in: query
+          description: Page number (1-indexed)
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          description: Number of items per page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: sort_by
+          in: query
+          description: Field to sort by
+          schema:
+            type: string
+            enum: [name, created_at, updated_at, priority, category]
+            default: created_at
+        - name: sort_order
+          in: query
+          description: Sort order
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+      responses:
+        '200':
+          description: Successful response with paginated list of rules
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      tags:
+        - Rules Engine
+      summary: Create new rule
+      description: |
+        Create a new rule in the rules engine. The rule will be created
+        in 'inactive' status by default and must be explicitly activated.
+        Rules define business logic for AI behavior and system responses.
+
+        **Required Role**: admin
+      operationId: createRule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleCreateRequest'
+      responses:
+        '201':
+          description: Rule created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Conflict - rule with same name already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/ai/rules/{rule_id}:
+    get:
+      tags:
+        - Rules Engine
+      summary: Get rule details
+      description: |
+        Retrieve detailed information about a specific rule including
+        conditions, actions, version history, and metadata.
+
+        **Required Role**: admin
+      operationId: getRule
+      parameters:
+        - name: rule_id
+          in: path
+          required: true
+          description: Unique rule identifier
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response with rule details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rule'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    put:
+      tags:
+        - Rules Engine
+      summary: Update rule
+      description: |
+        Update an existing rule. Changes are versioned and the previous
+        version is preserved in version history.
+
+        **Required Role**: admin
+      operationId: updateRule
+      parameters:
+        - name: rule_id
+          in: path
+          required: true
+          description: Unique rule identifier
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleUpdateRequest'
+      responses:
+        '200':
+          description: Rule updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflict - rule name already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      tags:
+        - Rules Engine
+      summary: Delete rule (soft delete)
+      description: |
+        Soft delete a rule. The rule will be marked as deleted but
+        retained in the database for audit purposes. Can be restored
+        by an administrator if needed.
+
+        **Required Role**: admin
+      operationId: deleteRule
+      parameters:
+        - name: rule_id
+          in: path
+          required: true
+          description: Unique rule identifier
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Rule deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/ai/rules/{rule_id}/activate:
+    post:
+      tags:
+        - Rules Engine
+      summary: Activate rule
+      description: |
+        Activate a rule, making it eligible for execution when its
+        conditions are met. Only inactive or draft rules can be activated.
+
+        **Required Role**: admin
+      operationId: activateRule
+      parameters:
+        - name: rule_id
+          in: path
+          required: true
+          description: Unique rule identifier
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Rule activated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rule'
+        '400':
+          description: Bad request - rule is already active or in invalid state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/ai/rules/{rule_id}/deactivate:
+    post:
+      tags:
+        - Rules Engine
+      summary: Deactivate rule
+      description: |
+        Deactivate a rule, preventing it from being executed even when
+        its conditions are met. Only active rules can be deactivated.
+
+        **Required Role**: admin
+      operationId: deactivateRule
+      parameters:
+        - name: rule_id
+          in: path
+          required: true
+          description: Unique rule identifier
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Rule deactivated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rule'
+        '400':
+          description: Bad request - rule is already inactive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/ai/rules/test:
+    post:
+      tags:
+        - Rules Engine
+      summary: Test rule against sample data
+      description: |
+        Test a rule definition against provided sample data without
+        actually executing the rule actions. Useful for validating
+        rule logic before activation.
+
+        **Required Role**: admin
+      operationId: testRule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleTestRequest'
+      responses:
+        '200':
+          description: Test completed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleTestResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/ai/rules/categories:
+    get:
+      tags:
+        - Rules Engine
+      summary: Get rule categories
+      description: |
+        Retrieve all available rule categories with their descriptions
+        and rule counts.
+
+        **Required Role**: admin
+      operationId: getRuleCategories
+      responses:
+        '200':
+          description: Successful response with rule categories
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleCategoriesResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/knowledge:
+    get:
+      tags:
+        - Knowledge Base
+      summary: List knowledge base documents
+      description: |
+        Retrieve all documents in the knowledge base with optional filtering.
+
+        **Required Role**: admin
+      operationId: listKnowledgeDocuments
+      parameters:
+        - name: category
+          in: query
+          description: Filter by document category
+          schema:
+            type: string
+            enum: [exercise, nutrition, wellness, faq, policy]
+        - name: status
+          in: query
+          description: Filter by document status
+          schema:
+            type: string
+            enum: [active, inactive, processing]
+        - name: search
+          in: query
+          description: Search in document title and content
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeDocumentListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      tags:
+        - Knowledge Base
+      summary: Upload knowledge base document
+      description: |
+        Upload a new document to the knowledge base. Supported formats:
+        PDF, TXT, MD. Documents are processed asynchronously for indexing.
+
+        **Required Role**: admin
+      operationId: uploadKnowledgeDocument
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+                - title
+                - category
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Document file (PDF, TXT, or MD)
+                title:
+                  type: string
+                  description: Document title
+                  maxLength: 200
+                category:
+                  type: string
+                  enum: [exercise, nutrition, wellness, faq, policy]
+                  description: Document category
+                description:
+                  type: string
+                  description: Document description
+                  maxLength: 1000
+                tags:
+                  type: array
+                  items:
+                    type: string
+                  description: Document tags for searchability
+      responses:
+        '201':
+          description: Document uploaded successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeDocument'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          description: File too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/analytics/overview:
+    get:
+      tags:
+        - Analytics
+      summary: Get system analytics overview
+      description: |
+        Retrieve system-wide analytics including user metrics, AI usage,
+        and system performance indicators.
+
+        **Required Role**: admin
+      operationId: getAnalyticsOverview
+      parameters:
+        - name: start_date
+          in: query
+          description: Start date for analytics period (ISO 8601)
+          schema:
+            type: string
+            format: date
+        - name: end_date
+          in: query
+          description: End date for analytics period (ISO 8601)
+          schema:
+            type: string
+            format: date
+        - name: granularity
+          in: query
+          description: Data granularity
+          schema:
+            type: string
+            enum: [hour, day, week, month]
+            default: day
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsOverview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/system/health:
+    get:
+      tags:
+        - System
+      summary: Get system health status
+      description: |
+        Retrieve the health status of all system components including
+        database connectivity, external services, and resource usage.
+
+        **Required Role**: admin
+      operationId: getSystemHealth
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemHealth'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /admin/audit-logs:
+    get:
+      tags:
+        - Audit
+      summary: Get audit logs
+      description: |
+        Retrieve audit trail logs with filtering options. Logs are
+        returned in reverse chronological order.
+
+        **Required Role**: admin
+      operationId: getAuditLogs
+      parameters:
+        - name: user_id
+          in: query
+          description: Filter by user who performed the action
+          schema:
+            type: string
+        - name: action
+          in: query
+          description: Filter by action type
+          schema:
+            type: string
+            enum: [create, update, delete, login, logout, export, view]
+        - name: resource_type
+          in: query
+          description: Filter by resource type
+          schema:
+            type: string
+            enum: [user, prompt, rule, document, system]
+        - name: start_date
+          in: query
+          description: Start date filter (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+        - name: end_date
+          in: query
+          description: End date filter (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+        - name: status
+          in: query
+          description: Filter by operation status
+          schema:
+            type: string
+            enum: [success, failure]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Firebase Auth ID token
+
+  schemas:
+    # User Schemas
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique user identifier
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        role:
+          type: string
+          enum: [user, admin, super_admin]
+        status:
+          type: string
+          enum: [active, inactive, suspended]
+        created_at:
+          type: string
+          format: date-time
+        last_active:
+          type: string
+          format: date-time
+
+    UserDetail:
+      allOf:
+        - $ref: '#/components/schemas/User'
+        - type: object
+          properties:
+            profile:
+              type: object
+              properties:
+                age:
+                  type: integer
+                gender:
+                  type: string
+                fitness_level:
+                  type: string
+                goals:
+                  type: array
+                  items:
+                    type: string
+            activity_summary:
+              type: object
+              properties:
+                total_workouts:
+                  type: integer
+                total_ai_interactions:
+                  type: integer
+                streak_days:
+                  type: integer
+                last_workout:
+                  type: string
+                  format: date-time
+            notes:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  content:
+                    type: string
+                  created_by:
+                    type: string
+                  created_at:
+                    type: string
+                    format: date-time
+
+    UserListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    UserUpdateRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [active, inactive, suspended]
+        role:
+          type: string
+          enum: [user, admin, super_admin]
+        notes:
+          type: string
+          description: Reason for the change (logged to audit)
+
+    # Prompt Schemas
+    Prompt:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+          enum: [workout, nutrition, motivation, onboarding, general]
+        content:
+          type: string
+        variables:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              description:
+                type: string
+              default_value:
+                type: string
+        status:
+          type: string
+          enum: [active, inactive, draft]
+        version:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        created_by:
+          type: string
+        updated_by:
+          type: string
+
+    PromptListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Prompt'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    PromptCreateRequest:
+      type: object
+      required:
+        - name
+        - category
+        - content
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        category:
+          type: string
+          enum: [workout, nutrition, motivation, onboarding, general]
+        content:
+          type: string
+          maxLength: 10000
+        variables:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              description:
+                type: string
+              default_value:
+                type: string
+
+    PromptUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        content:
+          type: string
+          maxLength: 10000
+        variables:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              description:
+                type: string
+              default_value:
+                type: string
+        status:
+          type: string
+          enum: [active, inactive, draft]
+
+    # Rule Schemas
+    RuleStatus:
+      type: string
+      description: Current status of the rule
+      enum:
+        - active
+        - inactive
+        - draft
+        - archived
+
+    RuleCategory:
+      type: string
+      description: Category of the rule for organization and filtering
+      enum:
+        - workout_recommendation
+        - nutrition_guidance
+        - user_engagement
+        - safety_alert
+        - content_moderation
+        - personalization
+        - notification
+        - goal_tracking
+        - custom
+
+    ConditionOperator:
+      type: string
+      description: Comparison operator for rule conditions
+      enum:
+        - equals
+        - not_equals
+        - greater_than
+        - greater_than_or_equals
+        - less_than
+        - less_than_or_equals
+        - contains
+        - not_contains
+        - starts_with
+        - ends_with
+        - in
+        - not_in
+        - is_null
+        - is_not_null
+        - between
+        - regex_match
+
+    ActionType:
+      type: string
+      description: Type of action to execute when rule conditions are met
+      enum:
+        - modify_response
+        - add_context
+        - trigger_notification
+        - log_event
+        - block_action
+        - redirect
+        - set_variable
+        - invoke_webhook
+        - send_email
+        - update_user_profile
+        - escalate
+        - custom
+
+    RuleCondition:
+      type: object
+      description: A single condition within a rule
+      required:
+        - field
+        - operator
+      properties:
+        id:
+          type: string
+          description: Unique identifier for the condition
+        field:
+          type: string
+          description: The field path to evaluate (supports dot notation for nested fields)
+          example: user.profile.fitness_level
+          maxLength: 200
+        operator:
+          $ref: '#/components/schemas/ConditionOperator'
+        value:
+          description: The value to compare against (type depends on operator)
+          oneOf:
+            - type: string
+            - type: number
+            - type: boolean
+            - type: array
+              items:
+                oneOf:
+                  - type: string
+                  - type: number
+        value_type:
+          type: string
+          description: Explicit type hint for the value
+          enum: [string, number, boolean, date, array]
+        case_sensitive:
+          type: boolean
+          description: Whether string comparisons are case-sensitive
+          default: false
+        logical_operator:
+          type: string
+          description: Logical operator to combine with the next condition
+          enum: [and, or]
+          default: and
+
+    RuleAction:
+      type: object
+      description: An action to execute when rule conditions are met
+      required:
+        - type
+      properties:
+        id:
+          type: string
+          description: Unique identifier for the action
+        type:
+          $ref: '#/components/schemas/ActionType'
+        parameters:
+          type: object
+          description: Action-specific parameters
+          additionalProperties: true
+          example:
+            message: "Consider consulting a healthcare provider"
+            severity: "warning"
+        order:
+          type: integer
+          description: Execution order when multiple actions are defined
+          minimum: 0
+          default: 0
+        condition:
+          type: string
+          description: Optional condition expression for conditional action execution
+        on_error:
+          type: string
+          description: Error handling strategy
+          enum: [continue, stop, retry]
+          default: continue
+
+    RuleVersion:
+      type: object
+      description: A historical version of a rule
+      properties:
+        version:
+          type: integer
+          description: Version number
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          type: string
+          description: User ID who created this version
+        change_summary:
+          type: string
+          description: Summary of changes in this version
+        conditions:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleCondition'
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleAction'
+
+    Rule:
+      type: object
+      description: A complete rule definition
+      properties:
+        id:
+          type: string
+          description: Unique rule identifier
+        name:
+          type: string
+          description: Human-readable rule name
+          maxLength: 100
+        description:
+          type: string
+          description: Detailed description of what the rule does
+          maxLength: 1000
+        category:
+          $ref: '#/components/schemas/RuleCategory'
+        tags:
+          type: array
+          description: Tags for categorization and search
+          items:
+            type: string
+          maxItems: 10
+        conditions:
+          type: array
+          description: List of conditions that must be met to trigger the rule
+          items:
+            $ref: '#/components/schemas/RuleCondition'
+          minItems: 1
+        condition_logic:
+          type: string
+          description: Custom logic expression for complex condition combinations
+          example: "(1 AND 2) OR (3 AND 4)"
+        actions:
+          type: array
+          description: List of actions to execute when conditions are met
+          items:
+            $ref: '#/components/schemas/RuleAction'
+          minItems: 1
+        priority:
+          type: integer
+          description: Rule priority (higher values = higher priority)
+          minimum: 1
+          maximum: 1000
+          default: 100
+        status:
+          $ref: '#/components/schemas/RuleStatus'
+        enabled:
+          type: boolean
+          description: Whether the rule is currently enabled
+          default: false
+        version:
+          type: integer
+          description: Current version number
+        version_history:
+          type: array
+          description: Historical versions of this rule
+          items:
+            $ref: '#/components/schemas/RuleVersion'
+        effective_from:
+          type: string
+          format: date-time
+          description: Date/time when the rule becomes effective
+        effective_until:
+          type: string
+          format: date-time
+          description: Date/time when the rule expires (null for no expiry)
+        execution_count:
+          type: integer
+          description: Number of times this rule has been executed
+        last_executed_at:
+          type: string
+          format: date-time
+          description: Last time this rule was executed
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        created_by:
+          type: string
+          description: User ID who created the rule
+        updated_by:
+          type: string
+          description: User ID who last updated the rule
+        metadata:
+          type: object
+          description: Additional metadata for the rule
+          additionalProperties: true
+
+    RuleListResponse:
+      type: object
+      description: Paginated list of rules
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Rule'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+        summary:
+          type: object
+          description: Summary statistics for the filtered results
+          properties:
+            total_active:
+              type: integer
+              description: Total number of active rules
+            total_inactive:
+              type: integer
+              description: Total number of inactive rules
+            by_category:
+              type: object
+              description: Count of rules per category
+              additionalProperties:
+                type: integer
+
+    RuleCreateRequest:
+      type: object
+      description: Request body for creating a new rule
+      required:
+        - name
+        - category
+        - conditions
+        - actions
+      properties:
+        name:
+          type: string
+          description: Human-readable rule name (must be unique)
+          maxLength: 100
+          minLength: 3
+        description:
+          type: string
+          description: Detailed description of what the rule does
+          maxLength: 1000
+        category:
+          $ref: '#/components/schemas/RuleCategory'
+        tags:
+          type: array
+          description: Tags for categorization and search
+          items:
+            type: string
+            maxLength: 50
+          maxItems: 10
+        conditions:
+          type: array
+          description: List of conditions that must be met to trigger the rule
+          items:
+            $ref: '#/components/schemas/RuleCondition'
+          minItems: 1
+          maxItems: 20
+        condition_logic:
+          type: string
+          description: Custom logic expression for complex condition combinations
+          maxLength: 200
+        actions:
+          type: array
+          description: List of actions to execute when conditions are met
+          items:
+            $ref: '#/components/schemas/RuleAction'
+          minItems: 1
+          maxItems: 10
+        priority:
+          type: integer
+          description: Rule priority (higher values = higher priority)
+          minimum: 1
+          maximum: 1000
+          default: 100
+        effective_from:
+          type: string
+          format: date-time
+          description: Date/time when the rule becomes effective
+        effective_until:
+          type: string
+          format: date-time
+          description: Date/time when the rule expires
+        metadata:
+          type: object
+          description: Additional metadata for the rule
+          additionalProperties: true
+
+    RuleUpdateRequest:
+      type: object
+      description: Request body for updating an existing rule
+      properties:
+        name:
+          type: string
+          description: Human-readable rule name (must be unique)
+          maxLength: 100
+          minLength: 3
+        description:
+          type: string
+          description: Detailed description of what the rule does
+          maxLength: 1000
+        category:
+          $ref: '#/components/schemas/RuleCategory'
+        tags:
+          type: array
+          description: Tags for categorization and search
+          items:
+            type: string
+            maxLength: 50
+          maxItems: 10
+        conditions:
+          type: array
+          description: List of conditions that must be met to trigger the rule
+          items:
+            $ref: '#/components/schemas/RuleCondition'
+          minItems: 1
+          maxItems: 20
+        condition_logic:
+          type: string
+          description: Custom logic expression for complex condition combinations
+          maxLength: 200
+        actions:
+          type: array
+          description: List of actions to execute when conditions are met
+          items:
+            $ref: '#/components/schemas/RuleAction'
+          minItems: 1
+          maxItems: 10
+        priority:
+          type: integer
+          description: Rule priority (higher values = higher priority)
+          minimum: 1
+          maximum: 1000
+        effective_from:
+          type: string
+          format: date-time
+          description: Date/time when the rule becomes effective
+        effective_until:
+          type: string
+          format: date-time
+          description: Date/time when the rule expires
+        change_summary:
+          type: string
+          description: Summary of changes for version history
+          maxLength: 500
+        metadata:
+          type: object
+          description: Additional metadata for the rule
+          additionalProperties: true
+
+    RuleTestRequest:
+      type: object
+      description: Request body for testing a rule against sample data
+      required:
+        - sample_data
+      properties:
+        rule_id:
+          type: string
+          description: ID of an existing rule to test (mutually exclusive with rule_definition)
+        rule_definition:
+          type: object
+          description: Inline rule definition to test (mutually exclusive with rule_id)
+          properties:
+            conditions:
+              type: array
+              items:
+                $ref: '#/components/schemas/RuleCondition'
+            condition_logic:
+              type: string
+            actions:
+              type: array
+              items:
+                $ref: '#/components/schemas/RuleAction'
+        sample_data:
+          type: object
+          description: Sample data to evaluate the rule against
+          additionalProperties: true
+          example:
+            user:
+              id: "user123"
+              profile:
+                age: 35
+                fitness_level: "intermediate"
+                goals: ["weight_loss", "muscle_gain"]
+            context:
+              time_of_day: "morning"
+              workout_streak: 5
+        dry_run:
+          type: boolean
+          description: If true, show what actions would execute without side effects
+          default: true
+
+    RuleTestResult:
+      type: object
+      description: Result of testing a rule against sample data
+      properties:
+        matched:
+          type: boolean
+          description: Whether all conditions were satisfied
+        evaluation_time_ms:
+          type: number
+          description: Time taken to evaluate conditions in milliseconds
+        condition_results:
+          type: array
+          description: Detailed results for each condition
+          items:
+            type: object
+            properties:
+              condition_id:
+                type: string
+              field:
+                type: string
+              operator:
+                type: string
+              expected_value:
+                description: The value configured in the condition
+              actual_value:
+                description: The actual value from sample data
+              matched:
+                type: boolean
+              error:
+                type: string
+                description: Error message if evaluation failed
+        actions_to_execute:
+          type: array
+          description: List of actions that would be executed (if matched)
+          items:
+            type: object
+            properties:
+              action_id:
+                type: string
+              type:
+                type: string
+              parameters:
+                type: object
+              simulated_result:
+                type: object
+                description: Simulated result of action execution
+        warnings:
+          type: array
+          description: Non-fatal warnings from evaluation
+          items:
+            type: string
+        debug_info:
+          type: object
+          description: Additional debug information
+          properties:
+            parsed_sample_data:
+              type: object
+            condition_logic_expression:
+              type: string
+            evaluation_trace:
+              type: array
+              items:
+                type: string
+
+    RuleCategoryInfo:
+      type: object
+      description: Information about a rule category
+      properties:
+        name:
+          $ref: '#/components/schemas/RuleCategory'
+        display_name:
+          type: string
+          description: Human-readable display name
+        description:
+          type: string
+          description: Description of what rules in this category do
+        icon:
+          type: string
+          description: Icon identifier for UI display
+        rule_count:
+          type: integer
+          description: Number of rules in this category
+        active_rule_count:
+          type: integer
+          description: Number of active rules in this category
+
+    RuleCategoriesResponse:
+      type: object
+      description: Response containing all rule categories
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleCategoryInfo'
+        total_rules:
+          type: integer
+          description: Total number of rules across all categories
+        total_active_rules:
+          type: integer
+          description: Total number of active rules across all categories
+
+    # Knowledge Base Schemas
+    KnowledgeDocument:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        category:
+          type: string
+          enum: [exercise, nutrition, wellness, faq, policy]
+        description:
+          type: string
+        file_name:
+          type: string
+        file_type:
+          type: string
+        file_size:
+          type: integer
+        tags:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum: [active, inactive, processing]
+        version:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        created_by:
+          type: string
+
+    KnowledgeDocumentListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/KnowledgeDocument'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    # Analytics Schemas
+    AnalyticsOverview:
+      type: object
+      properties:
+        period:
+          type: object
+          properties:
+            start_date:
+              type: string
+              format: date
+            end_date:
+              type: string
+              format: date
+            granularity:
+              type: string
+        user_metrics:
+          type: object
+          properties:
+            total_users:
+              type: integer
+            active_users:
+              type: integer
+            new_users:
+              type: integer
+            churned_users:
+              type: integer
+            retention_rate:
+              type: number
+              format: float
+        ai_metrics:
+          type: object
+          properties:
+            total_interactions:
+              type: integer
+            average_response_time_ms:
+              type: number
+            satisfaction_score:
+              type: number
+              format: float
+            interactions_by_category:
+              type: object
+              additionalProperties:
+                type: integer
+        system_metrics:
+          type: object
+          properties:
+            total_api_calls:
+              type: integer
+            error_rate:
+              type: number
+              format: float
+            average_latency_ms:
+              type: number
+            uptime_percentage:
+              type: number
+              format: float
+        time_series:
+          type: array
+          items:
+            type: object
+            properties:
+              timestamp:
+                type: string
+                format: date-time
+              active_users:
+                type: integer
+              ai_interactions:
+                type: integer
+              api_calls:
+                type: integer
+
+    # System Health Schema
+    SystemHealth:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [healthy, degraded, unhealthy]
+        timestamp:
+          type: string
+          format: date-time
+        components:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              status:
+                type: string
+                enum: [healthy, degraded, unhealthy]
+              latency_ms:
+                type: number
+              message:
+                type: string
+        resources:
+          type: object
+          properties:
+            cpu_usage_percent:
+              type: number
+            memory_usage_percent:
+              type: number
+            disk_usage_percent:
+              type: number
+
+    # Audit Log Schemas
+    AuditLog:
+      type: object
+      properties:
+        id:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        user_id:
+          type: string
+        user_email:
+          type: string
+        action:
+          type: string
+          enum: [create, update, delete, login, logout, export, view]
+        resource_type:
+          type: string
+          enum: [user, prompt, rule, document, system]
+        resource_id:
+          type: string
+        ip_address:
+          type: string
+        user_agent:
+          type: string
+        request_id:
+          type: string
+        changes:
+          type: object
+          properties:
+            before:
+              type: object
+            after:
+              type: object
+        status:
+          type: string
+          enum: [success, failure]
+        error_message:
+          type: string
+
+    AuditLogListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLog'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    # Common Schemas
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        total_pages:
+          type: integer
+        has_next:
+          type: boolean
+        has_previous:
+          type: boolean
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+
+  responses:
+    BadRequest:
+      description: Bad request - invalid input
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: BAD_REQUEST
+              message: Invalid input parameters
+              details:
+                field: email
+                reason: Invalid email format
+
+    Unauthorized:
+      description: Unauthorized - missing or invalid authentication
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: Missing or invalid authentication token
+
+    Forbidden:
+      description: Forbidden - insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: FORBIDDEN
+              message: Admin role required to access this resource
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: NOT_FOUND
+              message: Resource not found
+
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: INTERNAL_ERROR
+              message: An unexpected error occurred

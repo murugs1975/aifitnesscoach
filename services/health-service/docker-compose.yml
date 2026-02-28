@@ -1,0 +1,18 @@
+services:
+  health-service:
+    build:
+      context: ../..
+      dockerfile: services/health-service/Dockerfile
+    container_name: health-service
+    ports:
+      - "8002:8002"
+    env_file:
+      - .env.local
+    volumes:
+      - ../../config/gcp-credentials.json:/app/config/gcp-credentials.json:ro
+    networks:
+      - ai-fitness-network
+
+networks:
+  ai-fitness-network:
+    external: true

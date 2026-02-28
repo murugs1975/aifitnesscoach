@@ -1,0 +1,18 @@
+services:
+  chat-service:
+    build:
+      context: ../..
+      dockerfile: services/chat-service/Dockerfile
+    container_name: chat-service
+    ports:
+      - "8004:8004"
+    env_file:
+      - .env.local
+    volumes:
+      - ../../config/gcp-credentials.json:/app/config/gcp-credentials.json:ro
+    networks:
+      - ai-fitness-network
+
+networks:
+  ai-fitness-network:
+    external: true

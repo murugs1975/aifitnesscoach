@@ -1,0 +1,110 @@
+{
+  "description": "RAG knowledge base documents for AI Fitness Coach. These are publicly available PDFs from authoritative health and fitness organizations.",
+  "documents": [
+    {
+      "url": "https://odphp.health.gov/sites/default/files/2019-09/Physical_Activity_Guidelines_2nd_edition.pdf",
+      "title": "Physical Activity Guidelines for Americans, 2nd Edition",
+      "description": "Comprehensive federal guidelines on physical activity for all age groups, including recommendations for aerobic, muscle-strengthening, and bone-strengthening activities.",
+      "category": "fitness",
+      "tags": ["guidelines", "government", "physical_activity", "aerobic", "strength"]
+    },
+    {
+      "url": "https://europepmc.org/backend/ptpmcrender.fcgi?accid=PMC8308420&blobtype=pdf",
+      "title": "Physical Activity Guidelines Advisory Committee Scientific Report Review",
+      "description": "Comprehensive review of the 2018 Physical Activity Guidelines Advisory Committee Scientific Report, covering dose-response relationships between physical activity and health outcomes.",
+      "category": "fitness",
+      "tags": ["guidelines", "physical_activity", "research", "dose_response", "health_outcomes"]
+    },
+    {
+      "url": "https://europepmc.org/backend/ptpmcrender.fcgi?accid=PMC9523693&blobtype=pdf",
+      "title": "Dietary Guidelines and Nutritional Recommendations Review",
+      "description": "Comprehensive review of dietary guidelines and evidence-based nutritional recommendations including macronutrient balance, micronutrients, and dietary patterns for health.",
+      "category": "nutrition",
+      "tags": ["nutrition", "dietary_guidelines", "macronutrients", "diet", "review"]
+    },
+    {
+      "url": "https://www.nsca.com/contentassets/116c55d64e1343d2b264e05aaf158a91/basics_of_strength_and_conditioning_manual.pdf",
+      "title": "NSCA Basics of Strength Training and Conditioning",
+      "description": "National Strength and Conditioning Association manual covering fundamentals of resistance training, exercise technique, program design, and periodization.",
+      "category": "training",
+      "tags": ["strength_training", "NSCA", "fundamentals", "resistance", "periodization"]
+    },
+    {
+      "url": "https://europepmc.org/backend/ptpmcrender.fcgi?accid=PMC6315424&blobtype=pdf",
+      "title": "ISSN Position Stand: Safety and Efficacy of Creatine Supplementation",
+      "description": "International Society of Sports Nutrition position statement on creatine supplementation, covering efficacy, safety, dosing protocols, and applications for exercise performance.",
+      "category": "nutrition",
+      "tags": ["creatine", "sports_nutrition", "ISSN", "position_stand", "supplementation"]
+    },
+    {
+      "url": "https://europepmc.org/backend/ptpmcrender.fcgi?accid=PMC5790854&blobtype=pdf",
+      "title": "Exercise and Mental Health: Mechanisms and Clinical Evidence",
+      "description": "Review of evidence on exercise as a treatment for depression, anxiety, and other mental health conditions, including neurobiological mechanisms and clinical recommendations.",
+      "category": "wellness",
+      "tags": ["mental_health", "exercise", "depression", "anxiety", "clinical_evidence"]
+    },
+    {
+      "url": "https://europepmc.org/backend/ptpmcrender.fcgi?accid=PMC7400877&blobtype=pdf",
+      "title": "Evidence-Based Nutritional Strategies for Exercise and Sport",
+      "description": "Review of nutritional strategies for exercise performance, including pre- and post-workout nutrition, hydration, and supplementation recommendations for athletes.",
+      "category": "nutrition",
+      "tags": ["sports_nutrition", "exercise", "performance", "hydration", "supplementation"]
+    },
+    {
+      "url": "https://europepmc.org/backend/ptpmcrender.fcgi?accid=PMC6566225&blobtype=pdf",
+      "title": "Hydration and Physical Performance: A Comprehensive Review",
+      "description": "Comprehensive review on hydration status and physical/cognitive performance, covering water intake recommendations, dehydration effects, and practical hydration strategies.",
+      "category": "wellness",
+      "tags": ["hydration", "health", "water_intake", "performance", "research"]
+    },
+    {
+      "url": "https://jissn.biomedcentral.com/counter/pdf/10.1186/s12970-017-0177-8",
+      "title": "ISSN Position Stand: Protein and Exercise",
+      "description": "International Society of Sports Nutrition position statement on protein intake for healthy, exercising individuals, covering optimal amounts, timing, and sources.",
+      "category": "nutrition",
+      "tags": ["protein", "sports_nutrition", "ISSN", "position_stand", "muscle"]
+    },
+    {
+      "url": "https://europepmc.org/backend/ptpmcrender.fcgi?accid=PMC4434546&blobtype=pdf",
+      "title": "Recommended Amount of Sleep for a Healthy Adult (AASM/SRS)",
+      "description": "Joint consensus statement from the American Academy of Sleep Medicine and Sleep Research Society on recommended sleep duration for adults to promote optimal health.",
+      "category": "recovery",
+      "tags": ["sleep", "recovery", "AASM", "duration", "health"]
+    },
+    {
+      "url": "https://www.acog.org/clinical/clinical-guidance/committee-opinion/articles/2020/04/physical-activity-and-exercise-during-pregnancy-and-the-postpartum-period",
+      "title": "ACOG: Physical Activity and Exercise During Pregnancy",
+      "description": "American College of Obstetricians and Gynecologists committee opinion on safe exercise during pregnancy and postpartum, including recommendations and contraindications.",
+      "category": "wellness",
+      "tags": ["pregnancy", "exercise", "ACOG", "postpartum", "safety"]
+    },
+    {
+      "url": "https://europepmc.org/backend/ptpmcrender.fcgi?accid=PMC4968574&blobtype=pdf",
+      "title": "IOC Consensus Statement on Recording and Reporting Injury and Illness in Sport",
+      "description": "International Olympic Committee consensus statement on methods for recording and reporting epidemiological data on injury and illness in sport.",
+      "category": "safety",
+      "tags": ["injury_prevention", "IOC", "sport_safety", "epidemiology", "athletics"]
+    },
+    {
+      "url": "https://europepmc.org/backend/ptpmcrender.fcgi?accid=PMC6481017&blobtype=pdf",
+      "title": "WHO: Physical Activity for Health - Evidence and Recommendations",
+      "description": "Systematic review of evidence on physical activity and health outcomes, covering cardiovascular health, cancer prevention, mental health, and all-cause mortality.",
+      "category": "wellness",
+      "tags": ["mental_health", "physical_activity", "WHO", "systematic_review", "health_outcomes"]
+    },
+    {
+      "url": "https://europepmc.org/backend/ptpmcrender.fcgi?accid=PMC5625964&blobtype=pdf",
+      "title": "Nutrition and Athletic Performance: Joint Position Statement",
+      "description": "Joint position statement from the American Dietetic Association, Dietitians of Canada, and ACSM on nutrition and athletic performance, covering energy needs, macronutrients, and hydration.",
+      "category": "nutrition",
+      "tags": ["nutrition", "athletic_performance", "ACSM", "macronutrients", "hydration"]
+    },
+    {
+      "url": "https://europepmc.org/backend/ptpmcrender.fcgi?accid=PMC5872210&blobtype=pdf",
+      "title": "Resistance Training for Health and Performance: Evidence-Based Guidelines",
+      "description": "Evidence-based guidelines for resistance training prescription, covering frequency, intensity, volume, exercise selection, and progression for health and performance outcomes.",
+      "category": "training",
+      "tags": ["resistance_training", "guidelines", "strength", "exercise_prescription", "progression"]
+    }
+  ]
+}

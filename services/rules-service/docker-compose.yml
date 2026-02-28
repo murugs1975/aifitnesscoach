@@ -1,0 +1,18 @@
+services:
+  rules-service:
+    build:
+      context: ../..
+      dockerfile: services/rules-service/Dockerfile
+    container_name: rules-service
+    ports:
+      - "8009:8009"
+    env_file:
+      - .env.local
+    volumes:
+      - ../../config/gcp-credentials.json:/app/config/gcp-credentials.json:ro
+    networks:
+      - ai-fitness-network
+
+networks:
+  ai-fitness-network:
+    external: true

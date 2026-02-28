@@ -1,0 +1,49 @@
+###############################################################################
+# AI Fitness Coach — Terraform Variables
+###############################################################################
+#
+# Single environment configuration. Copy to terraform.tfvars and fill in:
+#   cp terraform.tfvars.example terraform.tfvars
+#
+# Usage (from foundation/ or services/ directory):
+#   terraform init -backend-config="bucket=<PROJECT_ID>-terraform-state"
+#   terraform plan  -var-file="../terraform.tfvars"
+#   terraform apply -var-file="../terraform.tfvars"
+#
+# IMPORTANT: terraform.tfvars contains secrets — never commit it to git.
+#
+###############################################################################
+
+# ── GCP Project ──────────────────────────────────────────────────────────────
+project_id = "your-gcp-project-id"        # e.g. "ai-fitness-coach-prod"
+region     = "us-central1"                 # Cloud Run + Cloud SQL region
+
+# ── Monitoring (optional) ────────────────────────────────────────────────────
+alert_email = ""                           # e.g. "ops@yourdomain.com"
+
+# ── Cloud SQL ────────────────────────────────────────────────────────────────
+# Machine tier — https://cloud.google.com/sql/pricing
+#   Dev:  "db-f1-micro"       (shared vCPU, 0.6 GB RAM, ~$9/mo)
+#   Prod: "db-custom-2-7680"  (2 vCPU, 7.5 GB RAM, ~$95/mo)
+db_tier     = "db-f1-micro"
+db_password = "CHANGE-ME-to-a-secure-password"
+
+# ── Secrets (stored in Secret Manager, injected into Cloud Run) ──────────────
+
+# Gemini API key — used by coaching-service for LLM responses
+# Get one at: https://aistudio.google.com/app/apikey
+gemini_api_key = "CHANGE-ME"
+
+# Encryption key for admin-service platform settings at rest
+# Generate with:  openssl rand -base64 32
+settings_encryption_key = "CHANGE-ME"
+
+# Shared token for service-to-service authentication (coaching, admin, voice, chat)
+# Generate with:  openssl rand -hex 32
+internal_service_token = "CHANGE-ME"
+
+# ── Container images (services layer only) ───────────────────────────────────
+# Tag for the initial Cloud Run deployment. After the first deploy,
+# CI/CD updates images via `gcloud run deploy` and Terraform ignores
+# image changes (lifecycle ignore).
+# image_tag = "latest"

@@ -1,0 +1,1964 @@
+openapi: 3.0.3
+info:
+  title: Coaching Service API
+  description: |
+    The Coaching Service API provides endpoints for managing personalized workout plans,
+    nutrition recommendations, fitness goals, and progress tracking for the AI Fitness Coach platform.
+  version: 1.0.0
+  contact:
+    name: AI Fitness Coach Team
+    email: support@aifitnesscoach.com
+  license:
+    name: Proprietary
+    url: https://aifitnesscoach.com/license
+
+servers:
+  - url: http://localhost:8003
+    description: Local development server
+  - url: https://api.aifitnesscoach.com/coaching
+    description: Production server
+
+tags:
+  - name: Workout Plans
+    description: Manage personalized workout plans
+  - name: Workouts
+    description: Log and retrieve workout sessions
+  - name: Nutrition
+    description: Nutrition plans and meal logging
+  - name: Goals
+    description: Fitness goal management
+  - name: Progress
+    description: Progress tracking and metrics
+  - name: AI Coaching
+    description: AI-powered coaching responses using Hybrid AI pipeline
+
+paths:
+  /coaching/{user_id}/plan:
+    get:
+      tags:
+        - Workout Plans
+      summary: Get user's workout plan
+      description: Retrieve the current active workout plan for a user
+      operationId: getWorkoutPlan
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - name: include_workouts
+          in: query
+          description: Include detailed workout information
+          schema:
+            type: boolean
+            default: true
+      responses:
+        '200':
+          description: Workout plan retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutPlanResponse'
+        '404':
+          description: No workout plan found for user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+
+    post:
+      tags:
+        - Workout Plans
+      summary: Create a workout plan
+      description: Generate a new personalized workout plan for the user
+      operationId: createWorkoutPlan
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWorkoutPlanRequest'
+      responses:
+        '201':
+          description: Workout plan created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutPlanResponse'
+        '400':
+          description: Invalid request data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+
+    put:
+      tags:
+        - Workout Plans
+      summary: Update workout plan
+      description: Update an existing workout plan
+      operationId: updateWorkoutPlan
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateWorkoutPlanRequest'
+      responses:
+        '200':
+          description: Workout plan updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutPlanResponse'
+        '400':
+          description: Invalid request data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Workout plan not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+
+  /coaching/{user_id}/workouts:
+    get:
+      tags:
+        - Workouts
+      summary: Get workout history
+      description: Retrieve the user's workout history with optional filtering
+      operationId: getWorkouts
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - name: start_date
+          in: query
+          description: Filter workouts from this date
+          schema:
+            type: string
+            format: date
+        - name: end_date
+          in: query
+          description: Filter workouts until this date
+          schema:
+            type: string
+            format: date
+        - name: type
+          in: query
+          description: Filter by workout type
+          schema:
+            $ref: '#/components/schemas/WorkoutType'
+        - name: limit
+          in: query
+          description: Maximum number of results
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          description: Number of results to skip
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Workout history retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutsListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+
+    post:
+      tags:
+        - Workouts
+      summary: Log a workout
+      description: Log a completed workout session
+      operationId: logWorkout
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogWorkoutRequest'
+      responses:
+        '201':
+          description: Workout logged successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutResponse'
+        '400':
+          description: Invalid request data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+
+  /coaching/{user_id}/nutrition:
+    get:
+      tags:
+        - Nutrition
+      summary: Get nutrition plan
+      description: Retrieve the user's current nutrition plan
+      operationId: getNutritionPlan
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - name: include_meals
+          in: query
+          description: Include meal suggestions
+          schema:
+            type: boolean
+            default: true
+      responses:
+        '200':
+          description: Nutrition plan retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NutritionPlanResponse'
+        '404':
+          description: No nutrition plan found for user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+
+  /coaching/{user_id}/meals:
+    post:
+      tags:
+        - Nutrition
+      summary: Log a meal
+      description: Log a consumed meal with nutritional information
+      operationId: logMeal
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogMealRequest'
+      responses:
+        '201':
+          description: Meal logged successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealResponse'
+        '400':
+          description: Invalid request data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+
+  /coaching/{user_id}/goals:
+    get:
+      tags:
+        - Goals
+      summary: Get user's goals
+      description: Retrieve all fitness goals for a user
+      operationId: getGoals
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - name: status
+          in: query
+          description: Filter by goal status
+          schema:
+            $ref: '#/components/schemas/GoalStatus'
+        - name: type
+          in: query
+          description: Filter by goal type
+          schema:
+            $ref: '#/components/schemas/GoalType'
+      responses:
+        '200':
+          description: Goals retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalsListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+
+    post:
+      tags:
+        - Goals
+      summary: Create a goal
+      description: Create a new fitness goal
+      operationId: createGoal
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGoalRequest'
+      responses:
+        '201':
+          description: Goal created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalResponse'
+        '400':
+          description: Invalid request data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+
+  /coaching/{user_id}/progress:
+    get:
+      tags:
+        - Progress
+      summary: Get progress metrics
+      description: Retrieve user's progress metrics and statistics
+      operationId: getProgress
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - name: start_date
+          in: query
+          description: Start date for progress data
+          schema:
+            type: string
+            format: date
+        - name: end_date
+          in: query
+          description: End date for progress data
+          schema:
+            type: string
+            format: date
+        - name: metrics
+          in: query
+          description: Specific metrics to include
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - weight
+                - body_fat
+                - muscle_mass
+                - workouts
+                - nutrition
+                - goals
+      responses:
+        '200':
+          description: Progress data retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+
+  # AI Coaching Endpoints
+  /coaching/ai/response:
+    post:
+      tags:
+        - AI Coaching
+      summary: Get AI coaching response
+      description: |
+        Generate personalized coaching response using 4-stage Hybrid AI pipeline.
+        The pipeline processes queries through: Rules -> ML -> RAG -> LLM stages
+        to provide safe, personalized, and contextually relevant fitness advice.
+      operationId: getAICoachingResponse
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoachingQuery'
+      responses:
+        '200':
+          description: AI coaching response generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoachingResponse'
+        '400':
+          description: Invalid request data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: Query could not be processed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+
+  /coaching/ai/workout-plan:
+    post:
+      tags:
+        - AI Coaching
+      summary: Generate AI workout plan
+      description: |
+        Generate a personalized workout plan using AI based on user goals,
+        fitness level, available equipment, and time constraints.
+      operationId: generateAIWorkoutPlan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIWorkoutPlanQuery'
+      responses:
+        '200':
+          description: AI workout plan generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIWorkoutPlanResponse'
+        '400':
+          description: Invalid request data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+
+  /coaching/ai/nutrition-advice:
+    post:
+      tags:
+        - AI Coaching
+      summary: Get AI nutrition advice
+      description: |
+        Get personalized nutrition advice based on dietary preferences,
+        calorie targets, and specific meal types.
+      operationId: getAINutritionAdvice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NutritionAdviceQuery'
+      responses:
+        '200':
+          description: AI nutrition advice generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NutritionAdviceResponse'
+        '400':
+          description: Invalid request data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+
+  /coaching/ai/feedback:
+    post:
+      tags:
+        - AI Coaching
+      summary: Submit AI feedback
+      description: |
+        Submit feedback on AI-generated responses for continuous improvement
+        of the coaching system.
+      operationId: submitAIFeedback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIFeedback'
+      responses:
+        '201':
+          description: Feedback submitted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIFeedbackResponse'
+        '400':
+          description: Invalid request data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Response ID not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Firebase JWT token
+
+  parameters:
+    UserId:
+      name: user_id
+      in: path
+      required: true
+      description: Unique user identifier
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    Unauthorized:
+      description: Authentication required or invalid token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    # Enums
+    DifficultyLevel:
+      type: string
+      enum:
+        - beginner
+        - intermediate
+        - advanced
+
+    WorkoutType:
+      type: string
+      enum:
+        - strength
+        - cardio
+        - flexibility
+        - hiit
+        - recovery
+
+    PlanStatus:
+      type: string
+      enum:
+        - active
+        - paused
+        - completed
+        - archived
+
+    MealType:
+      type: string
+      enum:
+        - breakfast
+        - lunch
+        - dinner
+        - snack
+
+    GoalType:
+      type: string
+      enum:
+        - weight_loss
+        - muscle_gain
+        - endurance
+        - strength
+        - flexibility
+        - general
+
+    GoalStatus:
+      type: string
+      enum:
+        - active
+        - completed
+        - abandoned
+
+    MilestoneStatus:
+      type: string
+      enum:
+        - pending
+        - achieved
+        - missed
+
+    # Exercise Schema
+    Exercise:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: "Barbell Squat"
+        description:
+          type: string
+          example: "Stand with feet shoulder-width apart, lower into squat position"
+        muscle_groups:
+          type: array
+          items:
+            type: string
+          example: ["quadriceps", "glutes", "hamstrings"]
+        sets:
+          type: integer
+          minimum: 1
+          example: 4
+        reps:
+          type: integer
+          minimum: 1
+          example: 10
+        duration_seconds:
+          type: integer
+          nullable: true
+          example: null
+        rest_seconds:
+          type: integer
+          example: 90
+        weight:
+          type: number
+          format: float
+          nullable: true
+          example: 60.0
+        video_url:
+          type: string
+          format: uri
+          nullable: true
+
+    # Workout Schema
+    Workout:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        plan_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: "Lower Body Strength"
+        type:
+          $ref: '#/components/schemas/WorkoutType'
+        duration_minutes:
+          type: integer
+          example: 45
+        exercises:
+          type: array
+          items:
+            $ref: '#/components/schemas/Exercise'
+        scheduled_date:
+          type: string
+          format: date
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        difficulty_rating:
+          type: integer
+          minimum: 1
+          maximum: 10
+          nullable: true
+
+    # Workout Plan Schemas
+    WorkoutPlan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: "12-Week Strength Program"
+        description:
+          type: string
+          example: "Progressive strength training program for intermediate lifters"
+        difficulty_level:
+          $ref: '#/components/schemas/DifficultyLevel'
+        duration_weeks:
+          type: integer
+          example: 12
+        workouts_per_week:
+          type: integer
+          example: 4
+        focus_areas:
+          type: array
+          items:
+            type: string
+          example: ["strength", "hypertrophy"]
+        equipment_required:
+          type: array
+          items:
+            type: string
+          example: ["barbell", "dumbbells", "bench"]
+        workouts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Workout'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/PlanStatus'
+
+    CreateWorkoutPlanRequest:
+      type: object
+      required:
+        - difficulty_level
+        - duration_weeks
+        - workouts_per_week
+        - focus_areas
+      properties:
+        name:
+          type: string
+          example: "My Custom Plan"
+        difficulty_level:
+          $ref: '#/components/schemas/DifficultyLevel'
+        duration_weeks:
+          type: integer
+          minimum: 1
+          maximum: 52
+          example: 12
+        workouts_per_week:
+          type: integer
+          minimum: 1
+          maximum: 7
+          example: 4
+        focus_areas:
+          type: array
+          items:
+            type: string
+          example: ["strength", "muscle building"]
+        equipment_available:
+          type: array
+          items:
+            type: string
+          example: ["barbell", "dumbbells", "pull-up bar"]
+        time_per_workout_minutes:
+          type: integer
+          minimum: 15
+          maximum: 180
+          example: 60
+
+    UpdateWorkoutPlanRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        status:
+          $ref: '#/components/schemas/PlanStatus'
+        workouts_per_week:
+          type: integer
+          minimum: 1
+          maximum: 7
+
+    WorkoutPlanResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: '#/components/schemas/WorkoutPlan'
+
+    # Workout Logging Schemas
+    LogWorkoutRequest:
+      type: object
+      required:
+        - workout_id
+      properties:
+        workout_id:
+          type: string
+          format: uuid
+          description: ID of the planned workout being completed
+        completed_at:
+          type: string
+          format: date-time
+          description: When the workout was completed (defaults to now)
+        difficulty_rating:
+          type: integer
+          minimum: 1
+          maximum: 10
+          description: User's perceived difficulty
+        notes:
+          type: string
+          description: User notes about the workout
+        exercises_completed:
+          type: array
+          items:
+            type: object
+            properties:
+              exercise_id:
+                type: string
+                format: uuid
+              sets_completed:
+                type: integer
+              reps_completed:
+                type: array
+                items:
+                  type: integer
+              weight_used:
+                type: number
+                format: float
+
+    WorkoutResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: '#/components/schemas/Workout'
+
+    WorkoutsListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Workout'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    # Nutrition Schemas
+    FoodItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: "Grilled Chicken Breast"
+        quantity:
+          type: number
+          format: float
+          example: 150
+        unit:
+          type: string
+          example: "grams"
+        calories:
+          type: integer
+          example: 248
+        protein_grams:
+          type: number
+          format: float
+          example: 46.5
+        carbs_grams:
+          type: number
+          format: float
+          example: 0
+        fat_grams:
+          type: number
+          format: float
+          example: 5.4
+
+    MealSuggestion:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: "Protein Power Breakfast"
+        meal_type:
+          $ref: '#/components/schemas/MealType'
+        description:
+          type: string
+        foods:
+          type: array
+          items:
+            $ref: '#/components/schemas/FoodItem'
+        total_calories:
+          type: integer
+        total_protein:
+          type: number
+          format: float
+        total_carbs:
+          type: number
+          format: float
+        total_fat:
+          type: number
+          format: float
+        preparation_time_minutes:
+          type: integer
+        recipe_url:
+          type: string
+          format: uri
+          nullable: true
+
+    NutritionPlan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: "Muscle Building Nutrition Plan"
+        daily_calories:
+          type: integer
+          example: 2500
+        protein_grams:
+          type: integer
+          example: 180
+        carbs_grams:
+          type: integer
+          example: 250
+        fat_grams:
+          type: integer
+          example: 80
+        dietary_restrictions:
+          type: array
+          items:
+            type: string
+          example: ["gluten-free"]
+        meals_per_day:
+          type: integer
+          example: 4
+        meal_suggestions:
+          type: array
+          items:
+            $ref: '#/components/schemas/MealSuggestion'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/PlanStatus'
+
+    NutritionPlanResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: '#/components/schemas/NutritionPlan'
+
+    Meal:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: "Post-Workout Lunch"
+        meal_type:
+          $ref: '#/components/schemas/MealType'
+        foods:
+          type: array
+          items:
+            $ref: '#/components/schemas/FoodItem'
+        total_calories:
+          type: integer
+        protein_grams:
+          type: number
+          format: float
+        carbs_grams:
+          type: number
+          format: float
+        fat_grams:
+          type: number
+          format: float
+        logged_at:
+          type: string
+          format: date-time
+        photo_url:
+          type: string
+          format: uri
+          nullable: true
+
+    LogMealRequest:
+      type: object
+      required:
+        - name
+        - meal_type
+        - foods
+      properties:
+        name:
+          type: string
+          example: "Lunch"
+        meal_type:
+          $ref: '#/components/schemas/MealType'
+        foods:
+          type: array
+          items:
+            type: object
+            required:
+              - name
+              - quantity
+              - unit
+            properties:
+              name:
+                type: string
+              quantity:
+                type: number
+                format: float
+              unit:
+                type: string
+              calories:
+                type: integer
+              protein_grams:
+                type: number
+                format: float
+              carbs_grams:
+                type: number
+                format: float
+              fat_grams:
+                type: number
+                format: float
+        photo_url:
+          type: string
+          format: uri
+
+    MealResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: '#/components/schemas/Meal'
+
+    # Goal Schemas
+    Milestone:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        goal_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          example: "Lose first 5 kg"
+        target_value:
+          type: number
+          format: float
+          example: 85
+        target_date:
+          type: string
+          format: date
+        achieved_at:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          $ref: '#/components/schemas/MilestoneStatus'
+
+    Goal:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          example: "Lose 10 kg by Summer"
+        description:
+          type: string
+          example: "Reduce body weight from 90kg to 80kg through diet and exercise"
+        goal_type:
+          $ref: '#/components/schemas/GoalType'
+        target_value:
+          type: number
+          format: float
+          example: 80
+        target_unit:
+          type: string
+          example: "kg"
+        current_value:
+          type: number
+          format: float
+          example: 88
+        start_date:
+          type: string
+          format: date
+        target_date:
+          type: string
+          format: date
+        milestones:
+          type: array
+          items:
+            $ref: '#/components/schemas/Milestone'
+        status:
+          $ref: '#/components/schemas/GoalStatus'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateGoalRequest:
+      type: object
+      required:
+        - title
+        - goal_type
+        - target_value
+        - target_unit
+        - target_date
+      properties:
+        title:
+          type: string
+          example: "Build Muscle Mass"
+        description:
+          type: string
+          example: "Gain 5kg of lean muscle through progressive overload training"
+        goal_type:
+          $ref: '#/components/schemas/GoalType'
+        target_value:
+          type: number
+          format: float
+          example: 75
+        target_unit:
+          type: string
+          example: "kg"
+        current_value:
+          type: number
+          format: float
+          example: 70
+        start_date:
+          type: string
+          format: date
+        target_date:
+          type: string
+          format: date
+        milestones:
+          type: array
+          items:
+            type: object
+            properties:
+              title:
+                type: string
+              target_value:
+                type: number
+                format: float
+              target_date:
+                type: string
+                format: date
+
+    GoalResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: '#/components/schemas/Goal'
+
+    GoalsListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Goal'
+
+    # Progress Schemas
+    ProgressMetrics:
+      type: object
+      properties:
+        weight_kg:
+          type: number
+          format: float
+          nullable: true
+        body_fat_percentage:
+          type: number
+          format: float
+          nullable: true
+        muscle_mass_kg:
+          type: number
+          format: float
+          nullable: true
+        bmi:
+          type: number
+          format: float
+          nullable: true
+        resting_heart_rate:
+          type: integer
+          nullable: true
+        vo2_max:
+          type: number
+          format: float
+          nullable: true
+
+    WorkoutSummary:
+      type: object
+      properties:
+        total_workouts:
+          type: integer
+        workouts_this_week:
+          type: integer
+        total_duration_minutes:
+          type: integer
+        average_difficulty:
+          type: number
+          format: float
+        completion_rate:
+          type: number
+          format: float
+          description: Percentage of planned workouts completed
+        workouts_by_type:
+          type: object
+          additionalProperties:
+            type: integer
+
+    NutritionSummary:
+      type: object
+      properties:
+        average_daily_calories:
+          type: integer
+        average_daily_protein:
+          type: number
+          format: float
+        average_daily_carbs:
+          type: number
+          format: float
+        average_daily_fat:
+          type: number
+          format: float
+        calorie_goal_adherence:
+          type: number
+          format: float
+          description: Percentage adherence to calorie goals
+        protein_goal_adherence:
+          type: number
+          format: float
+
+    ProgressEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        metrics:
+          $ref: '#/components/schemas/ProgressMetrics'
+        notes:
+          type: string
+          nullable: true
+
+    ProgressResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          properties:
+            entries:
+              type: array
+              items:
+                $ref: '#/components/schemas/ProgressEntry'
+            workout_summary:
+              $ref: '#/components/schemas/WorkoutSummary'
+            nutrition_summary:
+              $ref: '#/components/schemas/NutritionSummary'
+            goals_progress:
+              type: array
+              items:
+                type: object
+                properties:
+                  goal_id:
+                    type: string
+                    format: uuid
+                  title:
+                    type: string
+                  progress_percentage:
+                    type: number
+                    format: float
+                  days_remaining:
+                    type: integer
+
+    # Common Schemas
+    Pagination:
+      type: object
+      properties:
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+        has_more:
+          type: boolean
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          default: false
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: "VALIDATION_ERROR"
+            message:
+              type: string
+              example: "Invalid request parameters"
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field:
+                    type: string
+                  message:
+                    type: string
+
+    # AI Coaching Enums
+    ContextType:
+      type: string
+      description: Type of coaching context for the query
+      enum:
+        - workout
+        - nutrition
+        - recovery
+        - motivation
+        - technique
+        - general
+
+    FeedbackRating:
+      type: string
+      description: Rating scale for AI response feedback
+      enum:
+        - excellent
+        - good
+        - neutral
+        - poor
+        - very_poor
+
+    PipelineStageName:
+      type: string
+      description: Name of the AI pipeline stage
+      enum:
+        - rules
+        - ml
+        - rag
+        - llm
+
+    # AI Coaching Request Schemas
+    CoachingQuery:
+      type: object
+      description: Request object for AI coaching queries
+      required:
+        - query
+        - context_type
+      properties:
+        query:
+          type: string
+          description: The user's coaching question or request
+          minLength: 1
+          maxLength: 2000
+          example: "How should I warm up before a heavy squat session?"
+        context_type:
+          $ref: '#/components/schemas/ContextType'
+        session_id:
+          type: string
+          format: uuid
+          description: Optional session ID for conversation continuity
+        user_context:
+          type: object
+          description: Additional user context for personalization
+          properties:
+            fitness_level:
+              $ref: '#/components/schemas/DifficultyLevel'
+            goals:
+              type: array
+              items:
+                type: string
+              example: ["strength", "muscle_gain"]
+            injuries:
+              type: array
+              items:
+                type: string
+              example: ["lower_back_pain"]
+            preferences:
+              type: object
+              additionalProperties:
+                type: string
+        include_sources:
+          type: boolean
+          default: true
+          description: Whether to include RAG sources in the response
+        max_response_length:
+          type: integer
+          minimum: 100
+          maximum: 5000
+          default: 1000
+          description: Maximum length of the response in characters
+
+    AIWorkoutPlanQuery:
+      type: object
+      description: Request object for AI-generated workout plans
+      required:
+        - goal
+        - duration_weeks
+        - workouts_per_week
+      properties:
+        goal:
+          type: string
+          description: Primary fitness goal
+          example: "Build lean muscle mass"
+        duration_weeks:
+          type: integer
+          minimum: 1
+          maximum: 52
+          description: Duration of the workout plan in weeks
+          example: 12
+        workouts_per_week:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: Number of workout sessions per week
+          example: 4
+        focus_areas:
+          type: array
+          items:
+            type: string
+          description: Specific muscle groups or fitness aspects to focus on
+          example: ["upper_body", "core", "cardio"]
+        available_equipment:
+          type: array
+          items:
+            type: string
+          description: Equipment available for workouts
+          example: ["barbell", "dumbbells", "pull_up_bar", "bench"]
+        time_per_session_minutes:
+          type: integer
+          minimum: 15
+          maximum: 180
+          default: 60
+          description: Available time per workout session
+        fitness_level:
+          $ref: '#/components/schemas/DifficultyLevel'
+        restrictions:
+          type: array
+          items:
+            type: string
+          description: Physical limitations or injuries to consider
+          example: ["avoid_overhead_pressing", "no_running"]
+
+    NutritionAdviceQuery:
+      type: object
+      description: Request object for AI nutrition advice
+      required:
+        - question
+      properties:
+        question:
+          type: string
+          description: The nutrition-related question
+          minLength: 1
+          maxLength: 1000
+          example: "What should I eat before a morning workout?"
+        meal_type:
+          $ref: '#/components/schemas/MealType'
+        calorie_target:
+          type: integer
+          minimum: 500
+          maximum: 10000
+          description: Daily calorie target
+          example: 2500
+        macro_preferences:
+          type: object
+          description: Preferred macronutrient distribution
+          properties:
+            protein_percentage:
+              type: integer
+              minimum: 10
+              maximum: 60
+              example: 30
+            carbs_percentage:
+              type: integer
+              minimum: 10
+              maximum: 70
+              example: 45
+            fat_percentage:
+              type: integer
+              minimum: 10
+              maximum: 60
+              example: 25
+        dietary_restrictions:
+          type: array
+          items:
+            type: string
+          description: Dietary restrictions or preferences
+          example: ["vegetarian", "gluten_free", "dairy_free"]
+        allergies:
+          type: array
+          items:
+            type: string
+          description: Food allergies to avoid
+          example: ["peanuts", "shellfish"]
+
+    AIFeedback:
+      type: object
+      description: Feedback submission for AI-generated responses
+      required:
+        - response_id
+        - rating
+      properties:
+        response_id:
+          type: string
+          format: uuid
+          description: ID of the AI response being rated
+        rating:
+          $ref: '#/components/schemas/FeedbackRating'
+        was_helpful:
+          type: boolean
+          description: Whether the response was helpful
+        accuracy_score:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: How accurate the information was (1-5)
+        relevance_score:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: How relevant the response was to the query (1-5)
+        comments:
+          type: string
+          maxLength: 2000
+          description: Additional feedback comments
+          example: "The exercise recommendations were spot on, but timing suggestions could be more specific."
+        specific_issues:
+          type: array
+          items:
+            type: string
+            enum:
+              - inaccurate_information
+              - not_relevant
+              - too_generic
+              - missing_context
+              - safety_concern
+              - inappropriate_content
+          description: Specific issues with the response
+        suggested_improvement:
+          type: string
+          maxLength: 1000
+          description: User's suggestion for improvement
+
+    # AI Coaching Response Schemas
+    PipelineStageResult:
+      type: object
+      description: Result from a single AI pipeline stage
+      properties:
+        stage:
+          $ref: '#/components/schemas/PipelineStageName'
+        executed:
+          type: boolean
+          description: Whether this stage was executed
+        duration_ms:
+          type: integer
+          description: Execution time in milliseconds
+        contribution_score:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          description: How much this stage contributed to the final response
+        details:
+          type: object
+          description: Stage-specific details
+          additionalProperties: true
+
+    RAGSource:
+      type: object
+      description: Source document used by the RAG stage
+      properties:
+        source_id:
+          type: string
+          description: Unique identifier for the source
+        title:
+          type: string
+          description: Title of the source document
+          example: "ACE Guidelines for Exercise Testing"
+        content_excerpt:
+          type: string
+          description: Relevant excerpt from the source
+        relevance_score:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          description: Relevance score of this source
+        source_type:
+          type: string
+          enum:
+            - research_paper
+            - fitness_guideline
+            - expert_content
+            - user_manual
+            - faq
+          description: Type of source document
+        url:
+          type: string
+          format: uri
+          nullable: true
+          description: URL to the source if available
+
+    CoachingResponse:
+      type: object
+      description: AI-generated coaching response
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          properties:
+            response_id:
+              type: string
+              format: uuid
+              description: Unique identifier for this response
+            response:
+              type: string
+              description: The AI-generated coaching response
+              example: "For a heavy squat session, I recommend a dynamic warm-up routine..."
+            rules_applied:
+              type: array
+              items:
+                type: string
+              description: Safety and guideline rules that were applied
+              example: ["max_weight_progression", "injury_prevention", "warm_up_required"]
+            ml_insights_used:
+              type: array
+              items:
+                type: string
+              description: ML model insights incorporated in the response
+              example: ["user_fatigue_level_moderate", "optimal_rep_range_predicted"]
+            rag_sources:
+              type: array
+              items:
+                $ref: '#/components/schemas/RAGSource'
+              description: Sources retrieved and used by the RAG stage
+            safety_warnings:
+              type: array
+              items:
+                type: string
+              description: Safety warnings or disclaimers
+              example: ["Consult a physician if you experience pain during this exercise"]
+            confidence_score:
+              type: number
+              format: float
+              minimum: 0
+              maximum: 1
+              description: Overall confidence score of the response
+              example: 0.87
+            pipeline_stages:
+              type: array
+              items:
+                $ref: '#/components/schemas/PipelineStageResult'
+              description: Details of each pipeline stage execution
+            session_id:
+              type: string
+              format: uuid
+              description: Session ID for conversation continuity
+            generated_at:
+              type: string
+              format: date-time
+              description: Timestamp when the response was generated
+            processing_time_ms:
+              type: integer
+              description: Total processing time in milliseconds
+
+    AIWorkoutPlanResponse:
+      type: object
+      description: AI-generated workout plan response
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          properties:
+            plan_id:
+              type: string
+              format: uuid
+              description: Unique identifier for the generated plan
+            name:
+              type: string
+              description: Generated name for the workout plan
+              example: "12-Week Hypertrophy Program"
+            description:
+              type: string
+              description: Overview of the workout plan
+            duration_weeks:
+              type: integer
+              description: Duration of the plan in weeks
+            workouts_per_week:
+              type: integer
+              description: Number of workouts per week
+            weekly_schedule:
+              type: array
+              items:
+                type: object
+                properties:
+                  week_number:
+                    type: integer
+                  workouts:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        day:
+                          type: string
+                          example: "Monday"
+                        workout_type:
+                          $ref: '#/components/schemas/WorkoutType'
+                        focus:
+                          type: string
+                          example: "Upper Body Push"
+                        exercises:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              name:
+                                type: string
+                              sets:
+                                type: integer
+                              reps:
+                                type: string
+                                example: "8-10"
+                              rest_seconds:
+                                type: integer
+                              notes:
+                                type: string
+                        duration_minutes:
+                          type: integer
+            progression_notes:
+              type: array
+              items:
+                type: string
+              description: Notes on how to progress through the plan
+            ai_recommendations:
+              type: array
+              items:
+                type: string
+              description: AI-generated recommendations for the plan
+            confidence_score:
+              type: number
+              format: float
+              minimum: 0
+              maximum: 1
+            generated_at:
+              type: string
+              format: date-time
+
+    NutritionAdviceResponse:
+      type: object
+      description: AI-generated nutrition advice response
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          properties:
+            advice_id:
+              type: string
+              format: uuid
+              description: Unique identifier for this advice
+            advice:
+              type: string
+              description: The AI-generated nutrition advice
+              example: "For pre-workout nutrition, focus on easily digestible carbohydrates..."
+            recommendations:
+              type: array
+              items:
+                type: object
+                properties:
+                  category:
+                    type: string
+                    example: "Pre-Workout"
+                  items:
+                    type: array
+                    items:
+                      type: string
+                    example: ["Banana with almond butter", "Oatmeal with berries"]
+                  timing:
+                    type: string
+                    example: "30-60 minutes before workout"
+            meal_suggestions:
+              type: array
+              items:
+                type: object
+                properties:
+                  name:
+                    type: string
+                  calories:
+                    type: integer
+                  protein_grams:
+                    type: number
+                    format: float
+                  carbs_grams:
+                    type: number
+                    format: float
+                  fat_grams:
+                    type: number
+                    format: float
+                  preparation_time_minutes:
+                    type: integer
+                  ingredients:
+                    type: array
+                    items:
+                      type: string
+            safety_notes:
+              type: array
+              items:
+                type: string
+              description: Safety notes and disclaimers
+            sources:
+              type: array
+              items:
+                $ref: '#/components/schemas/RAGSource'
+            confidence_score:
+              type: number
+              format: float
+              minimum: 0
+              maximum: 1
+            generated_at:
+              type: string
+              format: date-time
+
+    AIFeedbackResponse:
+      type: object
+      description: Response after submitting AI feedback
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          properties:
+            feedback_id:
+              type: string
+              format: uuid
+              description: Unique identifier for the submitted feedback
+            response_id:
+              type: string
+              format: uuid
+              description: ID of the response that was rated
+            status:
+              type: string
+              enum:
+                - received
+                - processing
+                - processed
+              description: Current status of the feedback
+            message:
+              type: string
+              example: "Thank you for your feedback! It helps us improve our coaching."
+            submitted_at:
+              type: string
+              format: date-time

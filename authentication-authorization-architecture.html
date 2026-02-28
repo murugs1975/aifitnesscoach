@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Fitness Coach - Authentication, Authorization &amp; User Management Architecture</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --primary-light: #dbeafe;
+      --danger: #dc2626;
+      --danger-light: #fef2f2;
+      --warning: #d97706;
+      --warning-light: #fffbeb;
+      --success: #16a34a;
+      --success-light: #f0fdf4;
+      --gray-50: #f9fafb;
+      --gray-100: #f3f4f6;
+      --gray-200: #e5e7eb;
+      --gray-300: #d1d5db;
+      --gray-500: #6b7280;
+      --gray-700: #374151;
+      --gray-800: #1f2937;
+      --gray-900: #111827;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      line-height: 1.6;
+      color: var(--gray-800);
+      background: var(--gray-50);
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+    }
+
+    header {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: white;
+      padding: 3rem 0;
+      margin-bottom: 2rem;
+    }
+
+    header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+
+    header p {
+      opacity: 0.85;
+      font-size: 1rem;
+    }
+
+    nav.toc {
+      background: white;
+      border: 1px solid var(--gray-200);
+      border-radius: 8px;
+      padding: 1.5rem 2rem;
+      margin-bottom: 2rem;
+    }
+
+    nav.toc h2 {
+      font-size: 1.1rem;
+      margin-bottom: 0.75rem;
+      color: var(--gray-700);
+    }
+
+    nav.toc ol {
+      padding-left: 1.25rem;
+    }
+
+    nav.toc li {
+      margin-bottom: 0.35rem;
+    }
+
+    nav.toc a {
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    nav.toc a:hover {
+      text-decoration: underline;
+    }
+
+    section {
+      background: white;
+      border: 1px solid var(--gray-200);
+      border-radius: 8px;
+      padding: 2rem;
+      margin-bottom: 1.5rem;
+    }
+
+    h2 {
+      font-size: 1.5rem;
+      color: var(--gray-900);
+      border-bottom: 2px solid var(--primary);
+      padding-bottom: 0.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    h3 {
+      font-size: 1.15rem;
+      color: var(--gray-800);
+      margin: 1.25rem 0 0.75rem;
+    }
+
+    h4 {
+      font-size: 1rem;
+      color: var(--gray-700);
+      margin: 1rem 0 0.5rem;
+    }
+
+    p { margin-bottom: 0.75rem; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      border: 1px solid var(--gray-200);
+      padding: 0.6rem 0.75rem;
+      text-align: left;
+    }
+
+    th {
+      background: var(--gray-100);
+      font-weight: 600;
+      color: var(--gray-700);
+    }
+
+    tr:nth-child(even) {
+      background: var(--gray-50);
+    }
+
+    code {
+      background: var(--gray-100);
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      font-family: 'Fira Code', 'Consolas', 'Monaco', monospace;
+      font-size: 0.85em;
+      color: var(--gray-800);
+    }
+
+    pre {
+      background: var(--gray-900);
+      color: #e5e7eb;
+      padding: 1rem 1.25rem;
+      border-radius: 6px;
+      overflow-x: auto;
+      margin: 1rem 0;
+      font-size: 0.85rem;
+      line-height: 1.5;
+    }
+
+    pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+    }
+
+    .alert {
+      border-radius: 6px;
+      padding: 1rem 1.25rem;
+      margin: 1rem 0;
+      font-size: 0.9rem;
+    }
+
+    .alert-warning {
+      background: var(--warning-light);
+      border-left: 4px solid var(--warning);
+      color: #92400e;
+    }
+
+    .alert-danger {
+      background: var(--danger-light);
+      border-left: 4px solid var(--danger);
+      color: #991b1b;
+    }
+
+    .alert-info {
+      background: var(--primary-light);
+      border-left: 4px solid var(--primary);
+      color: #1e40af;
+    }
+
+    .alert-success {
+      background: var(--success-light);
+      border-left: 4px solid var(--success);
+      color: #166534;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.025em;
+    }
+
+    .badge-blue { background: var(--primary-light); color: var(--primary-dark); }
+    .badge-green { background: var(--success-light); color: var(--success); }
+    .badge-red { background: var(--danger-light); color: var(--danger); }
+    .badge-yellow { background: var(--warning-light); color: var(--warning); }
+    .badge-gray { background: var(--gray-100); color: var(--gray-700); }
+
+    .flow-diagram {
+      background: var(--gray-50);
+      border: 1px solid var(--gray-200);
+      border-radius: 6px;
+      padding: 1.25rem;
+      margin: 1rem 0;
+      font-family: 'Fira Code', 'Consolas', monospace;
+      font-size: 0.82rem;
+      white-space: pre;
+      overflow-x: auto;
+      line-height: 1.4;
+    }
+
+    .state-machine {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      margin: 1.5rem 0;
+      flex-wrap: wrap;
+    }
+
+    .state-box {
+      display: inline-block;
+      padding: 0.6rem 1.2rem;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      text-align: center;
+    }
+
+    .state-pending { background: #fef3c7; border: 2px solid #f59e0b; color: #92400e; }
+    .state-active { background: #d1fae5; border: 2px solid #10b981; color: #065f46; }
+    .state-declined { background: #fee2e2; border: 2px solid #ef4444; color: #991b1b; }
+
+    .arrow {
+      font-size: 1.5rem;
+      color: var(--gray-500);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    @media (max-width: 768px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      header h1 { font-size: 1.5rem; }
+    }
+
+    .file-ref {
+      color: var(--primary);
+      font-size: 0.85rem;
+      font-style: italic;
+    }
+
+    footer {
+      text-align: center;
+      padding: 2rem 0;
+      color: var(--gray-500);
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="container">
+    <h1>Authentication, Authorization &amp; User Management Architecture</h1>
+    <p>AI Fitness Coach Platform &mdash; Comprehensive System Documentation</p>
+  </div>
+</header>
+
+<div class="container">
+
+<!-- TABLE OF CONTENTS -->
+<nav class="toc">
+  <h2>Table of Contents</h2>
+  <ol>
+    <li><a href="#overview">System Overview</a></li>
+    <li><a href="#authentication">Authentication Architecture</a></li>
+    <li><a href="#authorization">Authorization Architecture</a></li>
+    <li><a href="#registration">User Registration &amp; Approval Workflow</a></li>
+    <li><a href="#persistence">User Data Persistence &amp; Usage</a></li>
+    <li><a href="#credentials">Service Accounts, Keys &amp; Credentials</a></li>
+    <li><a href="#hardcoded">Hardcoded Credentials &amp; Development Secrets</a></li>
+    <li><a href="#gateway">API Gateway &amp; Routing</a></li>
+    <li><a href="#security">Security Considerations</a></li>
+  </ol>
+</nav>
+
+<!-- 1. SYSTEM OVERVIEW -->
+<section id="overview">
+  <h2>1. System Overview</h2>
+  <p>The AI Fitness Coach platform consists of <strong>2 frontend applications</strong> and <strong>9 backend microservices</strong>, all using <strong>Firebase Authentication</strong> as the identity provider and <strong>PostgreSQL</strong> as the primary data store.</p>
+
+  <h3>Frontend Applications</h3>
+  <table>
+    <thead>
+      <tr><th>App</th><th>Technology</th><th>Port</th><th>Purpose</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>AI Fitness Coach</td><td>React + Vite</td><td>3001</td><td>Admin dashboard for user mgmt, rules, prompts, knowledge, data ingestion</td></tr>
+      <tr><td>Mobile App</td><td>Flutter</td><td>N/A</td><td>Native mobile app (iOS/Android)</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Backend Services</h3>
+  <table>
+    <thead>
+      <tr><th>Service</th><th>Port</th><th>Auth</th><th>Purpose</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>user-service</td><td>8001</td><td><span class="badge badge-blue">Firebase JWT</span></td><td>User profiles, registration, approval workflow</td></tr>
+      <tr><td>health-service</td><td>8002</td><td><span class="badge badge-blue">Firebase JWT</span></td><td>Health metrics, device data ingestion</td></tr>
+      <tr><td>coaching-service</td><td>8003</td><td><span class="badge badge-blue">Firebase JWT</span></td><td>AI workout plans, nutrition, goals</td></tr>
+      <tr><td>chat-service</td><td>8004</td><td><span class="badge badge-blue">Firebase JWT</span></td><td>AI chat conversations</td></tr>
+      <tr><td>voice-service</td><td>8005</td><td><span class="badge badge-blue">Firebase JWT</span></td><td>Voice-based interaction (WebSocket)</td></tr>
+      <tr><td>ml-prediction-service</td><td>8006</td><td><span class="badge badge-gray">Internal</span></td><td>ML model predictions</td></tr>
+      <tr><td>admin-service</td><td>8007</td><td><span class="badge badge-blue">Firebase JWT</span></td><td>Admin operations proxy</td></tr>
+      <tr><td>knowledge-service</td><td>8008</td><td><span class="badge badge-blue">Firebase JWT</span></td><td>RAG knowledge base</td></tr>
+      <tr><td>rules-service</td><td>8009</td><td><span class="badge badge-blue">Firebase JWT</span></td><td>Business rules engine</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Infrastructure</h3>
+  <table>
+    <thead>
+      <tr><th>Component</th><th>Port</th><th>Purpose</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>PostgreSQL (pgvector)</td><td>5432</td><td>Primary database</td></tr>
+      <tr><td>Firebase Auth Emulator</td><td>9099</td><td>Local authentication (dev only)</td></tr>
+      <tr><td>pgAdmin</td><td>5050</td><td>Database management UI</td></tr>
+      <tr><td>Nginx API Gateway</td><td>8080 / 3001</td><td>Request routing, CORS, rate limiting</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 2. AUTHENTICATION ARCHITECTURE -->
+<section id="authentication">
+  <h2>2. Authentication Architecture</h2>
+
+  <h3>2.1 Identity Provider: Firebase Authentication</h3>
+  <p>All authentication is handled by <strong>Google Firebase Auth</strong>. The platform uses <strong>Email/Password</strong> authentication for both frontends, the <strong>Firebase Auth Emulator</strong> for local development, and <strong>Custom Claims</strong> on Firebase tokens for role information.</p>
+
+  <div class="alert alert-info">
+    Firebase is a <strong>client-side identity provider</strong> &mdash; users authenticate directly with Firebase from the frontend, receive a JWT ID token, and that token is sent to backend services for server-side verification.
+  </div>
+
+  <h3>2.2 Frontend Auth Implementations</h3>
+
+  <h4>AI Fitness Coach</h4>
+  <p class="file-ref">apps/ai-fitness-coach/src/config/firebase.ts &rarr; apps/ai-fitness-coach/src/components/AuthProvider.tsx</p>
+  <ul>
+    <li>Listens to <code>onAuthStateChanged(auth, ...)</code> for Firebase state changes</li>
+    <li>Reads <code>role</code> from Firebase custom claims via <code>getIdTokenResult()</code></li>
+    <li>Fetches user profile from backend (<code>GET /users/{uid}</code>) for <code>registration_status</code></li>
+    <li>Falls back to <code>super_admin</code> role if no custom claim exists (emulator mode)</li>
+    <li>Axios interceptor attaches <code>Authorization: Bearer &lt;token&gt;</code> to every request</li>
+  </ul>
+
+  <h4>Flutter Mobile App</h4>
+  <p class="file-ref">apps/mobile-app/lib/shared/repositories/firebase_auth_repository.dart</p>
+  <ul>
+    <li>Implements abstract <code>AuthRepository</code> interface</li>
+    <li>Methods: <code>signInWithEmail()</code>, <code>signUpWithEmail()</code>, <code>signInWithGoogle()</code>, <code>signOut()</code></li>
+    <li>Riverpod <code>StateNotifier&lt;AuthState&gt;</code> for state management</li>
+    <li>GoRouter redirect logic for route guards</li>
+  </ul>
+
+  <h3>2.3 Backend JWT Verification</h3>
+  <p class="file-ref">services/user-service/src/services/auth_service.py</p>
+  <p>All backend services use the <strong>Firebase Admin SDK</strong> to verify JWT tokens:</p>
+  <pre><code># Firebase Admin SDK verifies JWT tokens
+decoded_token = auth.verify_id_token(token)
+
+# Extract user context from token claims
+UserContext(
+    user_id=decoded_token["uid"],
+    email=decoded_token.get("email"),
+    role=decoded_token.get("role", _DEFAULT_ROLE),
+    plan=decoded_token.get("plan", "free"),
+)</code></pre>
+
+  <h3>2.4 Firebase Auth Emulator Mode</h3>
+  <div class="alert alert-warning">
+    <strong>Emulator Mode</strong>: When <code>FIREBASE_AUTH_EMULATOR_HOST</code> is set, the backend allows requests <em>without</em> tokens, defaulting to <code>super_admin</code> role with a hardcoded dev user. This must <strong>never</strong> be enabled in production.
+  </div>
+  <table>
+    <thead>
+      <tr><th>Behavior</th><th>Value</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Default role (no token)</td><td><code>super_admin</code></td></tr>
+      <tr><td>Default user ID</td><td><code>00000000-0000-0000-0000-000000000001</code></td></tr>
+      <tr><td>Default email</td><td><code>dev@test.com</code></td></tr>
+      <tr><td>Default plan</td><td><code>premium</code></td></tr>
+      <tr><td>Token required?</td><td>No (auto_error=False)</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 3. AUTHORIZATION ARCHITECTURE -->
+<section id="authorization">
+  <h2>3. Authorization Architecture</h2>
+
+  <h3>3.1 Role Hierarchy</h3>
+  <table>
+    <thead>
+      <tr><th>Role</th><th>Level</th><th>Scope</th><th>Description</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><span class="badge badge-gray">user</span></td><td>0</td><td>Mobile apps</td><td>Regular end-user. Fitness features, chat, health data</td></tr>
+      <tr><td><span class="badge badge-blue">admin</span></td><td>1</td><td>Admin portal</td><td>Manage users, view pending registrations, approve/decline</td></tr>
+      <tr><td><span class="badge badge-red">super_admin</span></td><td>2</td><td>Admin portal</td><td>Full access: bulk operations, device user linking</td></tr>
+    </tbody>
+  </table>
+
+  <h3>3.2 Backend Role Enforcement</h3>
+  <p>Role-based access control uses FastAPI dependency injection:</p>
+  <pre><code>admin_dep = require_role(["admin", "super_admin"])
+super_admin_dep = require_role(["super_admin"])
+
+@router.get("/pending")
+async def get_pending(current_user: Annotated[UserContext, Depends(admin_dep)]):
+    ...</code></pre>
+
+  <h3>3.3 Access Control Matrix</h3>
+  <table>
+    <thead>
+      <tr><th>Endpoint</th><th>Required Role</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>GET /admin/users</code></td><td><span class="badge badge-blue">admin</span> <span class="badge badge-red">super_admin</span></td></tr>
+      <tr><td><code>GET /admin/users/pending</code></td><td><span class="badge badge-blue">admin</span> <span class="badge badge-red">super_admin</span></td></tr>
+      <tr><td><code>GET /admin/users/pending/count</code></td><td><span class="badge badge-blue">admin</span> <span class="badge badge-red">super_admin</span></td></tr>
+      <tr><td><code>POST /admin/users/{id}/approve</code></td><td><span class="badge badge-blue">admin</span> <span class="badge badge-red">super_admin</span></td></tr>
+      <tr><td><code>POST /admin/users/{id}/decline</code></td><td><span class="badge badge-blue">admin</span> <span class="badge badge-red">super_admin</span></td></tr>
+      <tr><td><code>POST /admin/users/bulk-approve</code></td><td><span class="badge badge-red">super_admin</span></td></tr>
+      <tr><td><code>POST /admin/users/bulk-decline</code></td><td><span class="badge badge-red">super_admin</span></td></tr>
+      <tr><td><code>POST /device/users/{id}/link</code></td><td><span class="badge badge-red">super_admin</span></td></tr>
+      <tr><td><code>DELETE /device/users/{id}/link</code></td><td><span class="badge badge-red">super_admin</span></td></tr>
+    </tbody>
+  </table>
+
+  <h3>3.4 Frontend Role Enforcement</h3>
+  <p>The AI Fitness Coach app's <code>ProtectedRoute</code> supports a <code>requiredRole</code> prop with numeric comparison:</p>
+  <pre><code>const roleHierarchy = { admin: 1, super_admin: 2 };
+// User can access if roleHierarchy[userRole] >= roleHierarchy[requiredRole]</code></pre>
+</section>
+
+<!-- 4. REGISTRATION & APPROVAL WORKFLOW -->
+<section id="registration">
+  <h2>4. User Registration &amp; Approval Workflow</h2>
+
+  <h3>4.1 Registration Flow</h3>
+  <div class="flow-diagram">Frontend (any app)           Backend (user-service)         Database (PostgreSQL)
+        |                           |                              |
+        |-- createUserWithEmail --->|                              |
+        |   (Firebase Auth)         |                              |
+        |&lt;-- Firebase UID ----------|                              |
+        |                           |                              |
+        |-- POST /users ----------->|                              |
+        |   { display_name }        |                              |
+        |                           |-- INSERT INTO users -------->|
+        |                           |   registration_status='pending'
+        |                           |   is_active=false            |
+        |                           |   role='user'                |
+        |&lt;-- 201 Created -----------|                              |
+        |                           |                              |
+        |-- auth.signOut() -------->|                              |
+        |                           |                              |
+        |-- Show "Pending" screen   |                              |</div>
+
+  <h3>4.2 Approval Flow</h3>
+  <div class="flow-diagram">AI Fitness Coach                Backend (user-service)         Database
+      |                                |                          |
+      |-- POST /admin/users/{id}/approve ->|                     |
+      |   { welcome_note? }            |                          |
+      |                                |-- UPDATE users --------->|
+      |                                |   registration_status='active'
+      |                                |   is_active=true         |
+      |                                |   approved_at=now()      |
+      |                                |   approved_by=admin_id   |
+      |&lt;-- Updated user profile -------|                          |</div>
+
+  <h3>4.3 Registration Status State Machine</h3>
+  <div class="state-machine">
+    <span style="color: var(--gray-500); font-weight: 600;">register &rarr;</span>
+    <div class="state-box state-pending">pending</div>
+    <span class="arrow">&rarr;</span>
+    <div>
+      <div class="state-box state-active" style="margin-bottom: 0.5rem;">active <small>(approve)</small></div>
+      <div class="state-box state-declined">declined <small>(decline)</small></div>
+    </div>
+  </div>
+
+  <h3>4.4 Frontend Handling</h3>
+  <p>Both frontends handle registration status in their route guards:</p>
+  <table>
+    <thead>
+      <tr><th>Status</th><th>Behavior</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><span class="badge badge-yellow">pending</span></td><td>"Registration Pending" screen with sign-out button</td></tr>
+      <tr><td><span class="badge badge-red">declined</span></td><td>"Registration Declined" screen with sign-out button</td></tr>
+      <tr><td><span class="badge badge-green">active</span></td><td>Full access to the application</td></tr>
+      <tr><td><span class="badge badge-gray">undefined</span></td><td>Proceed normally (legacy user / no backend profile)</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 5. USER DATA PERSISTENCE -->
+<section id="persistence">
+  <h2>5. User Data Persistence &amp; Usage</h2>
+
+  <h3>5.1 Two User Identity Systems</h3>
+  <div class="alert alert-info">
+    The platform has <strong>two disconnected user identity systems</strong> that are linked via the <code>app_user_id</code> column in <code>device.user_profile</code>.
+  </div>
+
+  <div class="grid-2">
+    <div>
+      <h4>A. Application Users (<code>public.users</code>)</h4>
+      <table>
+        <tr><th>PK</th><td><code>id VARCHAR(128)</code> &mdash; Firebase UID</td></tr>
+        <tr><th>Purpose</th><td>App auth, user profiles, fitness data</td></tr>
+        <tr><th>Source</th><td>Created via registration flow</td></tr>
+      </table>
+      <p><strong>Key columns</strong>: email, display_name, fitness_level, registration_status, role, is_active, medical_conditions, injuries, fitness_targets</p>
+    </div>
+    <div>
+      <h4>B. Device Data Users (<code>device.user_profile</code>)</h4>
+      <table>
+        <tr><th>PK</th><td><code>user_id BIGINT</code> &mdash; from CSV data</td></tr>
+        <tr><th>Purpose</th><td>Wearable device data ownership</td></tr>
+        <tr><th>Source</th><td>CSV data ingestion (38 users)</td></tr>
+      </table>
+      <p><strong>Key columns</strong>: email, full_name, date_of_birth, gender, <code>app_user_id</code> (link to public.users.id)</p>
+    </div>
+  </div>
+
+  <h3>5.2 All Database Tables</h3>
+  <table>
+    <thead>
+      <tr><th>Schema</th><th>Table</th><th>Purpose</th><th>FK to Users</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>public</td><td>users</td><td>User profiles &amp; authentication</td><td>PK</td></tr>
+      <tr><td>public</td><td>user_devices</td><td>OAuth device connections</td><td>users.id</td></tr>
+      <tr><td>public</td><td>user_preferences</td><td>Notification, privacy, display settings</td><td>users.id</td></tr>
+      <tr><td>public</td><td>health_metrics</td><td>Individual health data points</td><td>users.id</td></tr>
+      <tr><td>public</td><td>health_summaries</td><td>Daily/weekly health roll-ups</td><td>users.id</td></tr>
+      <tr><td>public</td><td>health_sync_jobs</td><td>Data sync tracking</td><td>users.id</td></tr>
+      <tr><td>public</td><td>chat_sessions</td><td>AI chat conversations</td><td>users.id</td></tr>
+      <tr><td>public</td><td>chat_messages</td><td>Individual chat messages</td><td>via chat_sessions</td></tr>
+      <tr><td>public</td><td>workout_plans</td><td>AI-generated workout plans</td><td>users.id</td></tr>
+      <tr><td>public</td><td>workout_sessions</td><td>Workout execution logs</td><td>users.id</td></tr>
+      <tr><td>public</td><td>nutrition_plans</td><td>AI-generated nutrition plans</td><td>users.id</td></tr>
+      <tr><td>public</td><td>nutrition_entries</td><td>Food logging entries</td><td>users.id</td></tr>
+      <tr><td>public</td><td>goals</td><td>Fitness goals with milestones</td><td>users.id</td></tr>
+      <tr><td>public</td><td>audit_logs</td><td>Admin activity audit trail</td><td>actor_id</td></tr>
+      <tr><td>public</td><td>ai_interactions</td><td>AI model usage tracking</td><td>users.id</td></tr>
+      <tr><td>public</td><td>rules</td><td>Business rules engine</td><td>created_by</td></tr>
+      <tr><td>public</td><td>ai_prompts</td><td>AI prompt templates</td><td>created_by</td></tr>
+      <tr><td>public</td><td>knowledge_documents</td><td>RAG knowledge base</td><td>N/A</td></tr>
+      <tr><td>public</td><td>knowledge_chunks</td><td>Vectorized document chunks</td><td>via documents</td></tr>
+      <tr><td>device</td><td>user_profile</td><td>Device data user profiles</td><td>app_user_id</td></tr>
+      <tr><td>device</td><td>daily_activity</td><td>Daily steps, calories, distances</td><td>device.user_profile</td></tr>
+      <tr><td>device</td><td>hourly_activity</td><td>Hourly step &amp; calorie data</td><td>device.user_profile</td></tr>
+      <tr><td>device</td><td>minute_activity</td><td>Minute-level activity</td><td>device.user_profile</td></tr>
+      <tr><td>device</td><td>sleep_daily</td><td>Daily sleep summaries</td><td>device.user_profile</td></tr>
+      <tr><td>device</td><td>sleep_minute</td><td>Minute-level sleep stages</td><td>device.user_profile</td></tr>
+      <tr><td>device</td><td>heartrate</td><td>Heart rate readings</td><td>device.user_profile</td></tr>
+      <tr><td>device</td><td>weight_log</td><td>Weight &amp; body composition</td><td>device.user_profile</td></tr>
+      <tr><td>device</td><td>user_device</td><td>Device registrations</td><td>device.user_profile</td></tr>
+      <tr><td>device</td><td>device_type</td><td>Device hardware catalog</td><td>N/A</td></tr>
+      <tr><td>device</td><td>ingestion_job</td><td>Data ingestion tracking</td><td>N/A</td></tr>
+      <tr><td>device</td><td>raw_staging</td><td>CSV staging before transform</td><td>N/A</td></tr>
+    </tbody>
+  </table>
+
+  <h3>5.3 Seed Data</h3>
+  <p class="file-ref">infrastructure/docker/seed-data.sql</p>
+  <table>
+    <thead>
+      <tr><th>Entity</th><th>Count</th><th>Details</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Users</td><td>10</td><td>1 super_admin, 6 active, 2 pending, 1 declined</td></tr>
+      <tr><td>Health Metrics</td><td>56</td><td>7 days &times; 8 metric types for user-001</td></tr>
+      <tr><td>Workout Plans</td><td>2</td><td>Strength + Cardio</td></tr>
+      <tr><td>Workout Sessions</td><td>12</td><td>5 completed, 1 today, 6 future</td></tr>
+      <tr><td>Goals</td><td>2</td><td>Weight loss + Bench press strength</td></tr>
+      <tr><td>Chat</td><td>1 session / 10 messages</td><td>Coaching conversation demo</td></tr>
+      <tr><td>Rules</td><td>8</td><td>5 safety + 3 admin rules</td></tr>
+      <tr><td>AI Prompts</td><td>2</td><td>Coaching + Workout templates</td></tr>
+      <tr><td>Audit Logs</td><td>15</td><td>Various admin actions</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 6. SERVICE ACCOUNTS & KEYS -->
+<section id="credentials">
+  <h2>6. Service Accounts, Keys &amp; Credentials</h2>
+
+  <h3>6.1 GCP Service Account</h3>
+  <p class="file-ref">config/gcp-credentials.json</p>
+  <table>
+    <thead>
+      <tr><th>Setting</th><th>Value</th><th>Used By</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Type</td><td><code>service_account</code></td><td>&mdash;</td></tr>
+      <tr><td>Project ID</td><td><code>demo-fitness-coach</code></td><td>All services</td></tr>
+      <tr><td>Client Email</td><td><code>demo@demo-fitness-coach.iam.gserviceaccount.com</code></td><td>health, voice, knowledge services</td></tr>
+      <tr><td>Private Key</td><td>Placeholder (not real)</td><td>Google Cloud APIs</td></tr>
+    </tbody>
+  </table>
+  <p><strong>Env var</strong>: <code>GOOGLE_APPLICATION_CREDENTIALS=/app/config/gcp-credentials.json</code></p>
+  <p><strong>Purpose</strong>: Google Cloud APIs (Speech-to-Text, Embeddings, Cloud Storage)</p>
+
+  <h3>6.2 Firebase Configuration</h3>
+  <table>
+    <thead>
+      <tr><th>Setting</th><th>Value</th><th>Where Used</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Project ID</td><td><code>demo-fitness-coach</code></td><td>All services &amp; frontends</td></tr>
+      <tr><td>API Key</td><td><code>demo-key</code></td><td>All frontends</td></tr>
+      <tr><td>Auth Domain</td><td><code>demo-fitness-coach.firebaseapp.com</code></td><td>All frontends</td></tr>
+      <tr><td>Emulator Host (Docker)</td><td><code>firebase-emulator:9099</code></td><td>Backend services</td></tr>
+      <tr><td>Emulator Host (Host)</td><td><code>http://127.0.0.1:9099</code></td><td>Frontend apps</td></tr>
+    </tbody>
+  </table>
+
+  <h3>6.3 LLM API Keys</h3>
+  <table>
+    <thead>
+      <tr><th>Service</th><th>Provider</th><th>Env Var</th><th>Default</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>coaching-service</td><td>Gemini</td><td><code>GEMINI_API_KEY</code></td><td><code>your-gemini-api-key-here</code> (placeholder)</td></tr>
+      <tr><td>coaching-service</td><td>OpenAI (alt)</td><td><code>OPENAI_API_KEY</code></td><td>Commented out</td></tr>
+      <tr><td>coaching-service</td><td>Grok (alt)</td><td><code>GROK_API_KEY</code></td><td>Commented out</td></tr>
+    </tbody>
+  </table>
+
+  <h3>6.4 Database Credentials</h3>
+  <table>
+    <thead>
+      <tr><th>Setting</th><th>Value</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Connection URL</td><td><code>postgresql+asyncpg://postgres:postgres@postgres:5432/fitness_coach</code></td></tr>
+      <tr><td>Username</td><td><code>postgres</code></td></tr>
+      <tr><td>Password</td><td><code>postgres</code></td></tr>
+      <tr><td>Database</td><td><code>fitness_coach</code></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 7. HARDCODED CREDENTIALS -->
+<section id="hardcoded">
+  <h2>7. Hardcoded Credentials &amp; Development Secrets</h2>
+
+  <div class="alert alert-danger">
+    <strong>WARNING</strong>: All credentials below are for <strong>local development only</strong>. They must be replaced with proper secrets management (GCP Secret Manager, Vault, etc.) before any production deployment.
+  </div>
+
+  <h3>7.1 Firebase Emulator Seed Users</h3>
+  <p class="file-ref">infrastructure/docker/seed-firebase-users.js</p>
+  <table>
+    <thead>
+      <tr><th>Email</th><th>Password</th><th>UID</th><th>Role</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>admin@fitness.coach</code></td><td><code>FitCoach!Dev2026</code></td><td><code>00000000-...-000000000003</code></td><td><span class="badge badge-red">super_admin</span></td></tr>
+      <tr><td><code>john@example.com</code></td><td><code>FitCoach!Dev2026</code></td><td><code>00000000-...-000000000001</code></td><td><span class="badge badge-gray">user</span></td></tr>
+      <tr><td><code>jane@example.com</code></td><td><code>FitCoach!Dev2026</code></td><td><code>00000000-...-000000000002</code></td><td><span class="badge badge-gray">user</span></td></tr>
+    </tbody>
+  </table>
+
+  <h3>7.2 Complete Credentials Summary</h3>
+  <table>
+    <thead>
+      <tr><th>Credential</th><th>Type</th><th>Value</th><th>Location</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Seed user password</td><td>Password</td><td><code>FitCoach!Dev2026</code></td><td>seed-firebase-users.js</td></tr>
+      <tr><td>PostgreSQL</td><td>DB creds</td><td><code>postgres</code> / <code>postgres</code></td><td>docker-compose.yml, .env.local files</td></tr>
+      <tr><td>pgAdmin</td><td>Login</td><td><code>admin@fitness.dev</code> / <code>admin</code></td><td>docker-compose.yml</td></tr>
+      <tr><td>Firebase API key</td><td>API key</td><td><code>demo-key</code></td><td>.env.local files, firebase.ts fallbacks</td></tr>
+      <tr><td>Emulator default user</td><td>Email</td><td><code>dev@test.com</code></td><td>auth_service.py</td></tr>
+      <tr><td>Emulator default role</td><td>Role</td><td><code>super_admin</code> + <code>premium</code></td><td>auth_service.py</td></tr>
+      <tr><td>GCP service account</td><td>Private key</td><td>Placeholder RSA key</td><td>config/gcp-credentials.json</td></tr>
+      <tr><td>Gemini API key</td><td>LLM key</td><td><code>your-gemini-api-key-here</code></td><td>coaching-service/.env.local</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 8. API GATEWAY & ROUTING -->
+<section id="gateway">
+  <h2>8. API Gateway &amp; Routing</h2>
+
+  <h3>8.1 Nginx Gateway</h3>
+  <p class="file-ref">infrastructure/gateway/nginx.conf</p>
+
+  <h4>Mobile App Gateway (Port 8080)</h4>
+  <table>
+    <thead>
+      <tr><th>Route</th><th>Upstream</th><th>Rate Limit</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>/api/v1/admin/users</code></td><td>user-service:8001</td><td>10 req/s</td></tr>
+      <tr><td><code>/api/v1/users</code></td><td>user-service:8001</td><td>10 req/s</td></tr>
+      <tr><td><code>/api/v1/device</code></td><td>health-service:8002</td><td>10 req/s</td></tr>
+      <tr><td><code>/api/v1/health</code></td><td>health-service:8002</td><td>10 req/s</td></tr>
+      <tr><td><code>/api/v1/coaching</code></td><td>coaching-service:8003</td><td>2 req/s</td></tr>
+      <tr><td><code>/api/v1/chat</code></td><td>chat-service:8004</td><td>2 req/s</td></tr>
+      <tr><td><code>/api/v1/voice</code></td><td>voice-service:8005</td><td>2 req/s</td></tr>
+      <tr><td><code>/api/v1/predictions</code></td><td>ml-prediction-service:8006</td><td>2 req/s</td></tr>
+      <tr><td><code>/api/v1/admin</code></td><td>admin-service:8007</td><td>10 req/s</td></tr>
+      <tr><td><code>/api/v1/knowledge</code></td><td>knowledge-service:8008</td><td>10 req/s</td></tr>
+      <tr><td><code>/api/v1/rules</code></td><td>rules-service:8009</td><td>10 req/s</td></tr>
+      <tr><td><code>/ws</code>, <code>/api/v1/voice/stream</code></td><td>voice-service:8005</td><td>2 req/s (WebSocket)</td></tr>
+    </tbody>
+  </table>
+
+  <h4>AI Fitness Coach Gateway (Port 3001)</h4>
+  <table>
+    <thead>
+      <tr><th>Route</th><th>Upstream</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>/api/users</code></td><td>user-service:8001</td></tr>
+      <tr><td><code>/api/device</code></td><td>health-service:8002</td></tr>
+      <tr><td><code>/api/admin</code></td><td>admin-service:8007</td></tr>
+    </tbody>
+  </table>
+
+  <h3>8.2 Vite Dev Proxy (AI Fitness Coach)</h3>
+  <p class="file-ref">apps/ai-fitness-coach/vite.config.ts</p>
+  <table>
+    <thead>
+      <tr><th>Route</th><th>Target</th><th>Notes</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>/api/device</code></td><td>localhost:8002</td><td>Must precede /api catch-all</td></tr>
+      <tr><td><code>/api/users</code></td><td>localhost:8001</td><td>Must precede /api catch-all</td></tr>
+      <tr><td><code>/api</code> (catch-all)</td><td>localhost:8007</td><td>Admin-service</td></tr>
+    </tbody>
+  </table>
+
+  <div class="alert alert-warning">
+    <strong>Note</strong>: The <code>/api/device</code> and <code>/api/users</code> rules must precede the <code>/api</code> catch-all; otherwise requests are misrouted to admin-service which doesn't handle these endpoints.
+  </div>
+</section>
+
+<!-- 9. SECURITY CONSIDERATIONS -->
+<section id="security">
+  <h2>9. Security Considerations</h2>
+
+  <h3>9.1 Current Security Posture</h3>
+  <table>
+    <thead>
+      <tr><th>Aspect</th><th>Status</th><th>Notes</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Authentication</td><td><span class="badge badge-green">Good</span></td><td>Firebase Auth (JWT) with server-side verification</td></tr>
+      <tr><td>Role-based access</td><td><span class="badge badge-green">Good</span></td><td>FastAPI dependencies enforce at route level</td></tr>
+      <tr><td>Input validation</td><td><span class="badge badge-green">Good</span></td><td>Pydantic models on all endpoints</td></tr>
+      <tr><td>SQL injection</td><td><span class="badge badge-green">Good</span></td><td>SQLAlchemy ORM with parameterized queries</td></tr>
+      <tr><td>Rate limiting</td><td><span class="badge badge-yellow">Partial</span></td><td>Nginx zones; needs production tuning</td></tr>
+      <tr><td>CORS</td><td><span class="badge badge-red">Dev Only</span></td><td><code>Allow-Origin: *</code> must be restricted</td></tr>
+      <tr><td>HTTPS</td><td><span class="badge badge-red">Missing</span></td><td>Required for production</td></tr>
+      <tr><td>Secrets management</td><td><span class="badge badge-red">Missing</span></td><td>All secrets hardcoded in files</td></tr>
+      <tr><td>Emulator bypass</td><td><span class="badge badge-red">Risk</span></td><td>Must never be enabled in production</td></tr>
+    </tbody>
+  </table>
+
+  <h3>9.2 Production Readiness Checklist</h3>
+  <table>
+    <thead>
+      <tr><th>#</th><th>Action</th><th>Priority</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>1</td><td>Replace all hardcoded credentials with a secrets manager</td><td><span class="badge badge-red">Critical</span></td></tr>
+      <tr><td>2</td><td>Remove <code>FIREBASE_AUTH_EMULATOR_HOST</code> from production</td><td><span class="badge badge-red">Critical</span></td></tr>
+      <tr><td>3</td><td>Enable HTTPS/TLS termination on Nginx gateway</td><td><span class="badge badge-red">Critical</span></td></tr>
+      <tr><td>4</td><td>Restrict CORS to specific allowed origins</td><td><span class="badge badge-red">Critical</span></td></tr>
+      <tr><td>5</td><td>Replace placeholder GCP service account with real credentials</td><td><span class="badge badge-yellow">High</span></td></tr>
+      <tr><td>6</td><td>Set strong database passwords</td><td><span class="badge badge-yellow">High</span></td></tr>
+      <tr><td>7</td><td>Remove pgAdmin from production</td><td><span class="badge badge-yellow">High</span></td></tr>
+      <tr><td>8</td><td>Remove seed data from production deployments</td><td><span class="badge badge-yellow">High</span></td></tr>
+      <tr><td>9</td><td>Add real LLM API keys via environment variables</td><td><span class="badge badge-yellow">High</span></td></tr>
+      <tr><td>10</td><td>Add token refresh handling for long-lived sessions</td><td><span class="badge badge-blue">Medium</span></td></tr>
+      <tr><td>11</td><td>Implement account lockout for failed logins</td><td><span class="badge badge-blue">Medium</span></td></tr>
+      <tr><td>12</td><td>Add email verification requirement</td><td><span class="badge badge-blue">Medium</span></td></tr>
+      <tr><td>13</td><td>Add comprehensive audit logging for auth events</td><td><span class="badge badge-blue">Medium</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+</div>
+
+<footer>
+  <p>AI Fitness Coach &mdash; Authentication, Authorization &amp; User Management Architecture</p>
+  <p>Generated on 2026-02-13. Reflects the current state of the codebase.</p>
+</footer>
+
+</body>
+</html>

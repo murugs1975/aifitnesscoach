@@ -1,0 +1,18 @@
+services:
+  knowledge-service:
+    build:
+      context: ../..
+      dockerfile: services/knowledge-service/Dockerfile
+    container_name: knowledge-service
+    ports:
+      - "8008:8008"
+    env_file:
+      - .env.local
+    volumes:
+      - ../../config/gcp-credentials.json:/app/config/gcp-credentials.json:ro
+    networks:
+      - ai-fitness-network
+
+networks:
+  ai-fitness-network:
+    external: true

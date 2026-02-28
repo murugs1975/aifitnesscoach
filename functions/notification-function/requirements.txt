@@ -1,0 +1,18 @@
+# Core dependencies for Notification Function
+firebase-admin>=6.2.0
+sendgrid>=6.10.0
+google-cloud-pubsub>=2.18.0
+
+# Cloud Functions framework
+functions-framework>=3.4.0
+
+# Additional Google Cloud dependencies
+google-cloud-firestore>=2.13.0
+
+# Utilities
+python-dotenv>=1.0.0
+
+# Testing dependencies (dev only)
+pytest>=7.4.0
+pytest-cov>=4.1.0
+pytest-asyncio>=0.21.0

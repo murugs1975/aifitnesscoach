@@ -1,0 +1,929 @@
+openapi: 3.0.3
+info:
+  title: Health Data Service API
+  description: |
+    API for managing health data from wearable devices and manual entries.
+
+    This service provides:
+    - Integration with Fitbit, Apple Watch, and Google Fit
+    - Manual health metric entry
+    - Health summaries and trend analysis
+    - Real-time and historical data synchronization
+  version: 1.0.0
+  contact:
+    name: AI Fitness Coach Team
+    email: api-support@aifitnesscoach.com
+  license:
+    name: Proprietary
+    url: https://aifitnesscoach.com/terms
+
+servers:
+  - url: http://localhost:8002
+    description: Local development server
+  - url: https://api.aifitnesscoach.com/health
+    description: Production server
+
+tags:
+  - name: Health Metrics
+    description: Operations for health metric data
+  - name: Sync
+    description: Device synchronization operations
+  - name: Summary
+    description: Health data summaries and analytics
+  - name: OAuth Callbacks
+    description: OAuth callback handlers for device connections
+
+paths:
+  /health/{user_id}/metrics:
+    get:
+      tags:
+        - Health Metrics
+      summary: Get health metrics
+      description: |
+        Retrieve health metrics for a user with optional filtering by date range,
+        metric type, and data source.
+      operationId: getHealthMetrics
+      parameters:
+        - $ref: '#/components/parameters/userId'
+        - name: start_date
+          in: query
+          description: Start of date range (inclusive)
+          schema:
+            type: string
+            format: date
+            example: "2024-01-01"
+        - name: end_date
+          in: query
+          description: End of date range (inclusive)
+          schema:
+            type: string
+            format: date
+            example: "2024-01-31"
+        - name: metric_type
+          in: query
+          description: Filter by specific metric type
+          schema:
+            $ref: '#/components/schemas/MetricType'
+        - name: source
+          in: query
+          description: Filter by data source
+          schema:
+            $ref: '#/components/schemas/DataSource'
+        - name: limit
+          in: query
+          description: Maximum number of results to return
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 100
+        - name: offset
+          in: query
+          description: Number of results to skip for pagination
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Successfully retrieved health metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthMetricsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+
+    post:
+      tags:
+        - Health Metrics
+      summary: Add manual health metric
+      description: |
+        Manually add a health metric entry. Used for data that cannot be
+        automatically synced from devices, such as blood pressure or mood.
+      operationId: addHealthMetric
+      parameters:
+        - $ref: '#/components/parameters/userId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HealthMetricInput'
+            examples:
+              weight:
+                summary: Weight measurement
+                value:
+                  metric_type: WEIGHT
+                  value: 75.5
+                  unit: kg
+                  timestamp: "2024-01-15T08:00:00Z"
+                  metadata:
+                    note: "Morning weight, before breakfast"
+              blood_pressure:
+                summary: Blood pressure reading
+                value:
+                  metric_type: BLOOD_PRESSURE_SYSTOLIC
+                  value: 120
+                  unit: mmHg
+                  timestamp: "2024-01-15T09:30:00Z"
+              mood:
+                summary: Mood tracking
+                value:
+                  metric_type: MOOD
+                  value: 8
+                  unit: scale_1_10
+                  timestamp: "2024-01-15T20:00:00Z"
+                  metadata:
+                    note: "Feeling great after workout"
+      responses:
+        '201':
+          description: Health metric created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthMetric'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+
+  /health/{user_id}/sync:
+    post:
+      tags:
+        - Sync
+      summary: Trigger device sync
+      description: |
+        Trigger an immediate synchronization with a connected device platform.
+        The sync runs asynchronously and returns a sync ID for status tracking.
+      operationId: triggerSync
+      parameters:
+        - $ref: '#/components/parameters/userId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncRequest'
+            examples:
+              fitbit_incremental:
+                summary: Incremental Fitbit sync
+                value:
+                  platform: FITBIT
+                  full_sync: false
+              google_fit_full:
+                summary: Full Google Fit sync
+                value:
+                  platform: GOOGLE_FIT
+                  full_sync: true
+                  start_date: "2023-01-01"
+      responses:
+        '202':
+          description: Sync initiated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Device not connected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited - too many sync requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+
+    get:
+      tags:
+        - Sync
+      summary: Get sync status
+      description: Get the current sync status for all connected devices
+      operationId: getSyncStatus
+      parameters:
+        - $ref: '#/components/parameters/userId'
+      responses:
+        '200':
+          description: Sync status retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  devices:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SyncStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+
+  /health/{user_id}/summary:
+    get:
+      tags:
+        - Summary
+      summary: Get health summary
+      description: |
+        Get an aggregated health summary for a specific time period.
+        Includes steps, calories, sleep, heart rate, and workout data.
+      operationId: getHealthSummary
+      parameters:
+        - $ref: '#/components/parameters/userId'
+        - name: period
+          in: query
+          description: Summary period type
+          schema:
+            type: string
+            enum: [daily, weekly, monthly]
+            default: daily
+        - name: date
+          in: query
+          description: |
+            Reference date for the summary. For daily, returns that day.
+            For weekly, returns the week containing that date.
+            For monthly, returns the month containing that date.
+          schema:
+            type: string
+            format: date
+            example: "2024-01-15"
+      responses:
+        '200':
+          description: Health summary retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+
+  /health/{user_id}/trends:
+    get:
+      tags:
+        - Summary
+      summary: Get health trends
+      description: |
+        Get historical health trends for a specific metric over time.
+        Useful for visualizing progress and identifying patterns.
+      operationId: getHealthTrends
+      parameters:
+        - $ref: '#/components/parameters/userId'
+        - name: metric_type
+          in: query
+          required: true
+          description: The metric type to analyze
+          schema:
+            $ref: '#/components/schemas/MetricType'
+        - name: period
+          in: query
+          description: Time period for trend analysis
+          schema:
+            type: string
+            enum: [7d, 30d, 90d, 1y]
+            default: 30d
+        - name: aggregation
+          in: query
+          description: How to aggregate data points
+          schema:
+            type: string
+            enum: [daily, weekly]
+            default: daily
+      responses:
+        '200':
+          description: Trends retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthTrends'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+
+  /callback/fitbit:
+    get:
+      tags:
+        - OAuth Callbacks
+      summary: Fitbit OAuth callback
+      description: |
+        Handles the OAuth callback from Fitbit after user authorization.
+        Exchanges the authorization code for access tokens and stores them.
+      operationId: fitbitCallback
+      parameters:
+        - name: code
+          in: query
+          required: true
+          description: Authorization code from Fitbit
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: true
+          description: CSRF state token for verification
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to app with success status
+          headers:
+            Location:
+              description: Redirect URL
+              schema:
+                type: string
+                example: "aifitnesscoach://callback?status=success&platform=fitbit"
+        '400':
+          description: Invalid callback parameters
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /callback/google-fit:
+    get:
+      tags:
+        - OAuth Callbacks
+      summary: Google Fit OAuth callback
+      description: |
+        Handles the OAuth callback from Google Fit after user authorization.
+        Exchanges the authorization code for access tokens and stores them.
+      operationId: googleFitCallback
+      parameters:
+        - name: code
+          in: query
+          required: true
+          description: Authorization code from Google
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: true
+          description: CSRF state token for verification
+          schema:
+            type: string
+        - name: scope
+          in: query
+          description: Granted scopes
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to app with success status
+          headers:
+            Location:
+              description: Redirect URL
+              schema:
+                type: string
+        '400':
+          description: Invalid callback parameters
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /health/ping:
+    get:
+      tags:
+        - Health Check
+      summary: Health check
+      description: Simple health check endpoint for load balancers
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: health-data-service
+                  version:
+                    type: string
+                    example: "1.0.0"
+                  timestamp:
+                    type: string
+                    format: date-time
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token from User Service
+
+  parameters:
+    userId:
+      name: user_id
+      in: path
+      required: true
+      description: Unique identifier of the user
+      schema:
+        type: string
+        example: "user_abc123"
+
+  schemas:
+    MetricType:
+      type: string
+      enum:
+        - STEPS
+        - HEART_RATE
+        - HEART_RATE_RESTING
+        - HEART_RATE_VARIABILITY
+        - SLEEP_DURATION
+        - SLEEP_DEEP
+        - SLEEP_LIGHT
+        - SLEEP_REM
+        - CALORIES_ACTIVE
+        - CALORIES_TOTAL
+        - DISTANCE
+        - WEIGHT
+        - BODY_FAT
+        - BLOOD_PRESSURE_SYSTOLIC
+        - BLOOD_PRESSURE_DIASTOLIC
+        - BLOOD_GLUCOSE
+        - WORKOUT
+        - MOOD
+        - ENERGY
+      description: Type of health metric
+
+    DataSource:
+      type: string
+      enum:
+        - FITBIT
+        - APPLE_WATCH
+        - GOOGLE_FIT
+        - MANUAL
+        - IMPORTED
+      description: Source of the health data
+
+    HealthMetric:
+      type: object
+      required:
+        - id
+        - user_id
+        - metric_type
+        - value
+        - unit
+        - timestamp
+        - source
+        - created_at
+      properties:
+        id:
+          type: string
+          description: Unique identifier
+          example: "metric_xyz789"
+        user_id:
+          type: string
+          description: User identifier
+          example: "user_abc123"
+        metric_type:
+          $ref: '#/components/schemas/MetricType'
+        value:
+          type: number
+          description: Numeric value of the metric
+          example: 8542
+        unit:
+          type: string
+          description: Unit of measurement
+          example: "steps"
+        timestamp:
+          type: string
+          format: date-time
+          description: When the metric was recorded
+          example: "2024-01-15T23:59:59Z"
+        source:
+          $ref: '#/components/schemas/DataSource'
+        source_id:
+          type: string
+          nullable: true
+          description: External ID from source platform
+          example: "fitbit_123456"
+        metadata:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: Additional context
+          example:
+            device: "Fitbit Charge 5"
+        created_at:
+          type: string
+          format: date-time
+          description: When the record was created
+        updated_at:
+          type: string
+          format: date-time
+          description: When the record was last updated
+
+    HealthMetricInput:
+      type: object
+      required:
+        - metric_type
+        - value
+        - unit
+        - timestamp
+      properties:
+        metric_type:
+          $ref: '#/components/schemas/MetricType'
+        value:
+          type: number
+          description: Numeric value
+          example: 75.5
+        unit:
+          type: string
+          description: Unit of measurement
+          example: "kg"
+        timestamp:
+          type: string
+          format: date-time
+          description: When the metric was recorded
+          example: "2024-01-15T08:00:00Z"
+        metadata:
+          type: object
+          additionalProperties: true
+          description: Additional context
+          example:
+            note: "Morning measurement"
+
+    HealthMetricsResponse:
+      type: object
+      required:
+        - metrics
+        - total
+        - limit
+        - offset
+      properties:
+        metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthMetric'
+        total:
+          type: integer
+          description: Total number of matching metrics
+          example: 150
+        limit:
+          type: integer
+          description: Page size
+          example: 100
+        offset:
+          type: integer
+          description: Current offset
+          example: 0
+
+    SyncRequest:
+      type: object
+      required:
+        - platform
+      properties:
+        platform:
+          $ref: '#/components/schemas/DataSource'
+        full_sync:
+          type: boolean
+          default: false
+          description: Whether to perform a full sync instead of incremental
+        start_date:
+          type: string
+          format: date
+          description: Start date for full sync (only used when full_sync is true)
+
+    SyncResponse:
+      type: object
+      required:
+        - sync_id
+        - status
+      properties:
+        sync_id:
+          type: string
+          description: Unique sync operation identifier
+          example: "sync_abc123"
+        status:
+          type: string
+          enum: [STARTED, QUEUED]
+          description: Current sync status
+          example: "STARTED"
+        estimated_completion:
+          type: string
+          format: date-time
+          description: Estimated completion time
+          example: "2024-01-15T10:05:00Z"
+
+    SyncStatus:
+      type: object
+      required:
+        - platform
+        - status
+        - last_sync_at
+      properties:
+        platform:
+          $ref: '#/components/schemas/DataSource'
+        status:
+          type: string
+          enum: [CONNECTED, SYNCING, ERROR, DISCONNECTED, TOKEN_EXPIRED, RATE_LIMITED]
+          description: Current sync state
+        last_sync_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Last successful sync time
+        next_sync_at:
+          type: string
+          format: date-time
+          description: Next scheduled sync
+        error_count:
+          type: integer
+          description: Number of consecutive errors
+        last_error:
+          type: string
+          nullable: true
+          description: Last error message
+        metrics_synced:
+          type: integer
+          description: Total metrics synced from this device
+
+    HealthSummary:
+      type: object
+      required:
+        - period
+        - date
+      properties:
+        period:
+          type: string
+          enum: [daily, weekly, monthly]
+          description: Summary period type
+        date:
+          type: string
+          format: date
+          description: Reference date
+          example: "2024-01-15"
+        date_range:
+          type: object
+          properties:
+            start:
+              type: string
+              format: date
+            end:
+              type: string
+              format: date
+        steps:
+          type: object
+          properties:
+            total:
+              type: integer
+              example: 8542
+            goal:
+              type: integer
+              example: 10000
+            goal_percentage:
+              type: number
+              example: 85.4
+        calories:
+          type: object
+          properties:
+            active:
+              type: integer
+              example: 450
+            total:
+              type: integer
+              example: 2150
+        sleep:
+          type: object
+          properties:
+            duration_minutes:
+              type: integer
+              example: 420
+            quality_score:
+              type: integer
+              minimum: 0
+              maximum: 100
+              example: 78
+            deep_minutes:
+              type: integer
+              example: 90
+            rem_minutes:
+              type: integer
+              example: 105
+        heart_rate:
+          type: object
+          properties:
+            resting:
+              type: integer
+              example: 62
+            average:
+              type: integer
+              example: 75
+            max:
+              type: integer
+              example: 145
+        distance:
+          type: object
+          properties:
+            total_meters:
+              type: number
+              example: 6500.5
+        workouts:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                example: "Running"
+              duration_minutes:
+                type: integer
+                example: 35
+              calories:
+                type: integer
+                example: 320
+              distance_meters:
+                type: number
+                example: 5200
+
+    HealthTrends:
+      type: object
+      required:
+        - metric_type
+        - period
+        - aggregation
+        - data_points
+      properties:
+        metric_type:
+          $ref: '#/components/schemas/MetricType'
+        period:
+          type: string
+          description: Analysis period
+          example: "30d"
+        aggregation:
+          type: string
+          enum: [daily, weekly]
+          description: Data aggregation level
+        data_points:
+          type: array
+          items:
+            type: object
+            required:
+              - date
+              - value
+            properties:
+              date:
+                type: string
+                format: date
+                example: "2024-01-15"
+              value:
+                type: number
+                example: 8500
+              average:
+                type: number
+                description: Running average up to this point
+                example: 8200
+        statistics:
+          type: object
+          properties:
+            average:
+              type: number
+              example: 8450
+            min:
+              type: number
+              example: 3200
+            max:
+              type: number
+              example: 15000
+            trend:
+              type: string
+              enum: [increasing, decreasing, stable]
+              example: "increasing"
+            trend_percentage:
+              type: number
+              description: Percentage change over the period
+              example: 5.2
+
+    Error:
+      type: object
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+          description: Error code
+          example: "NOT_FOUND"
+        message:
+          type: string
+          description: Human-readable error message
+          example: "User not found"
+        details:
+          type: object
+          additionalProperties: true
+          description: Additional error details
+
+    ValidationError:
+      type: object
+      required:
+        - error
+        - message
+        - details
+      properties:
+        error:
+          type: string
+          example: "VALIDATION_ERROR"
+        message:
+          type: string
+          example: "Request validation failed"
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+                example: "value"
+              message:
+                type: string
+                example: "Value must be positive"
+
+  responses:
+    BadRequest:
+      description: Bad request - invalid parameters
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: BAD_REQUEST
+            message: Invalid date format
+
+    Unauthorized:
+      description: Unauthorized - missing or invalid authentication
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: UNAUTHORIZED
+            message: Invalid or expired token
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: NOT_FOUND
+            message: User not found
+
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: INTERNAL_ERROR
+            message: An unexpected error occurred

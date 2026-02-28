@@ -1,0 +1,825 @@
+openapi: 3.0.3
+info:
+  title: Chat Service API
+  description: |
+    The Chat Service API provides conversational AI capabilities for the AI Fitness Coach platform.
+
+    ## Overview
+
+    This service enables natural language interactions between users and the AI fitness coach,
+    supporting text, voice, and multi-modal inputs. The service implements a sophisticated
+    AI orchestration pipeline that combines rules-based logic, ML insights, RAG retrieval,
+    and LLM generation.
+
+    ## Authentication
+
+    All endpoints require a valid Firebase ID token passed in the Authorization header:
+    ```
+    Authorization: Bearer <firebase_id_token>
+    ```
+
+    ## Rate Limits
+
+    - Standard users: 100 messages per hour
+    - Premium users: 500 messages per hour
+    - Enterprise: Custom limits
+
+  version: 1.0.0
+  contact:
+    name: AI Fitness Coach Team
+    email: api-support@aifitnesscoach.com
+  license:
+    name: Proprietary
+    url: https://aifitnesscoach.com/terms
+
+servers:
+  - url: http://localhost:8004/api/v1
+    description: Local development server
+  - url: https://chat-service.aifitnesscoach.dev/api/v1
+    description: Development environment
+  - url: https://chat-service.aifitnesscoach.com/api/v1
+    description: Production environment
+
+tags:
+  - name: Chat
+    description: Core chat operations for sending messages and receiving AI responses
+  - name: History
+    description: Conversation history management
+  - name: Suggestions
+    description: Quick action suggestions and recommendations
+
+paths:
+  /chat/{user_id}/message:
+    post:
+      tags:
+        - Chat
+      summary: Send message and get AI response
+      description: |
+        Send a message to the AI fitness coach and receive a personalized response.
+
+        The message goes through a 4-stage AI orchestration pipeline:
+        1. **Rules Engine**: Intent classification, safety checks, routing
+        2. **ML Insights**: User-specific predictions and recommendations
+        3. **RAG Context**: Relevant knowledge and history retrieval
+        4. **LLM Generation**: Final response generation with Vertex AI Gemini
+
+        ## Message Types
+
+        - `text`: Standard text message (default)
+        - `voice`: Audio content that will be transcribed
+        - `image`: Image for food recognition or form analysis
+
+      operationId: sendMessage
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+            examples:
+              text_message:
+                summary: Simple text message
+                value:
+                  message: "What workout should I do today based on my goals?"
+                  content_type: "text"
+              continue_conversation:
+                summary: Continue existing conversation
+                value:
+                  message: "Can you make it a bit shorter, maybe 30 minutes?"
+                  content_type: "text"
+                  conversation_id: "conv_abc123xyz"
+              with_image:
+                summary: Message with image attachment
+                value:
+                  message: "Is my squat form correct?"
+                  content_type: "text"
+                  attachments:
+                    - type: "image"
+                      data: "base64encodeddata..."
+                      mime_type: "image/jpeg"
+                      filename: "squat_form.jpg"
+      responses:
+        '200':
+          description: Successful response with AI-generated reply
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResponse'
+              examples:
+                workout_response:
+                  summary: Workout recommendation response
+                  value:
+                    message:
+                      id: "msg_xyz789"
+                      conversation_id: "conv_abc123xyz"
+                      role: "assistant"
+                      content: "Based on your recovery status and goals, I recommend a moderate-intensity upper body workout today. Your readiness score is 78%, which is great for strength training. Here's what I suggest:\n\n**Upper Body Strength (45 min)**\n- Bench Press: 4x8\n- Rows: 4x10\n- Shoulder Press: 3x12\n- Bicep Curls: 3x15\n\nWould you like me to create a detailed plan with specific weights based on your recent performance?"
+                      content_type: "text"
+                      attachments: []
+                      metadata:
+                        tokens_used: 245
+                        model: "gemini-1.5-pro"
+                      created_at: "2024-01-15T10:30:00Z"
+                    conversation_id: "conv_abc123xyz"
+                    suggestions:
+                      - id: "sug_1"
+                        text: "Create detailed workout plan"
+                        action: "create_workout_plan"
+                        category: "workout"
+                      - id: "sug_2"
+                        text: "Show my progress this week"
+                        action: "show_weekly_progress"
+                        category: "general"
+                      - id: "sug_3"
+                        text: "Log a completed workout"
+                        action: "log_workout"
+                        category: "workout"
+                    processing_time_ms: 1250
+                    ai_context:
+                      rules_applied: ["workout_recommendation", "personalization"]
+                      ml_insights_used: ["workout_readiness", "fatigue_score"]
+                      rag_sources: ["workout_guidelines", "user_history"]
+                      confidence_score: 0.92
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimitExceeded'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /chat/{user_id}/history:
+    get:
+      tags:
+        - History
+      summary: Get conversation history
+      description: |
+        Retrieve the user's conversation history with pagination support.
+
+        Returns conversations sorted by most recent activity. Each conversation
+        includes its messages and metadata.
+      operationId: getHistory
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+        - name: conversation_id
+          in: query
+          description: Get specific conversation by ID
+          schema:
+            type: string
+            example: "conv_abc123xyz"
+        - name: limit
+          in: query
+          description: Maximum number of conversations to return
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          description: Number of conversations to skip for pagination
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: start_date
+          in: query
+          description: Filter conversations from this date (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+        - name: end_date
+          in: query
+          description: Filter conversations until this date (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Conversation history retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationHistoryResponse'
+              examples:
+                history_response:
+                  summary: Typical history response
+                  value:
+                    conversations:
+                      - id: "conv_abc123xyz"
+                        user_id: "user_123"
+                        title: "Workout Planning Discussion"
+                        message_count: 8
+                        last_message_preview: "Would you like me to create a detailed plan..."
+                        status: "active"
+                        created_at: "2024-01-15T10:00:00Z"
+                        updated_at: "2024-01-15T10:30:00Z"
+                      - id: "conv_def456uvw"
+                        user_id: "user_123"
+                        title: "Nutrition Questions"
+                        message_count: 5
+                        last_message_preview: "For your protein goals, I recommend..."
+                        status: "active"
+                        created_at: "2024-01-14T14:00:00Z"
+                        updated_at: "2024-01-14T14:25:00Z"
+                    total: 15
+                    limit: 20
+                    offset: 0
+                    has_more: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      tags:
+        - History
+      summary: Clear conversation history
+      description: |
+        Clear the user's conversation history. This can clear all history or
+        a specific conversation.
+
+        **Warning**: This action is irreversible. Deleted conversations cannot
+        be recovered.
+      operationId: clearHistory
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+        - name: conversation_id
+          in: query
+          description: Clear specific conversation (if omitted, clears all)
+          schema:
+            type: string
+            example: "conv_abc123xyz"
+        - name: before_date
+          in: query
+          description: Clear conversations before this date (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: History cleared successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Cleared 5 conversations"
+                  deleted_count:
+                    type: integer
+                    example: 5
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /chat/{user_id}/suggestions:
+    get:
+      tags:
+        - Suggestions
+      summary: Get quick action suggestions
+      description: |
+        Get contextual quick action suggestions based on the user's current state,
+        time of day, recent activity, and goals.
+
+        Suggestions are personalized and update based on:
+        - Time of day (morning workout suggestions, evening recovery tips)
+        - User's goals and preferences
+        - Recent activity and conversations
+        - ML-predicted user needs
+      operationId: getSuggestions
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+        - name: category
+          in: query
+          description: Filter suggestions by category
+          schema:
+            type: string
+            enum: [workout, nutrition, recovery, motivation, general]
+        - name: limit
+          in: query
+          description: Maximum number of suggestions to return
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 10
+            default: 5
+        - name: conversation_id
+          in: query
+          description: Get suggestions in context of specific conversation
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Suggestions retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuggestionsResponse'
+              examples:
+                morning_suggestions:
+                  summary: Morning suggestions
+                  value:
+                    suggestions:
+                      - id: "sug_001"
+                        text: "Start today's workout"
+                        action: "start_scheduled_workout"
+                        category: "workout"
+                        payload:
+                          workout_id: "wkt_today_123"
+                      - id: "sug_002"
+                        text: "Log my breakfast"
+                        action: "log_meal"
+                        category: "nutrition"
+                        payload:
+                          meal_type: "breakfast"
+                      - id: "sug_003"
+                        text: "Check my readiness score"
+                        action: "view_readiness"
+                        category: "general"
+                      - id: "sug_004"
+                        text: "Get a motivation boost"
+                        action: "motivation_quote"
+                        category: "motivation"
+                    context:
+                      time_of_day: "morning"
+                      user_state: "pre_workout"
+                      last_activity: "sleep_logged"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /health:
+    get:
+      tags:
+        - System
+      summary: Health check endpoint
+      description: Returns the health status of the service and its dependencies
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+components:
+  parameters:
+    UserIdPath:
+      name: user_id
+      in: path
+      required: true
+      description: Unique identifier of the user
+      schema:
+        type: string
+        example: "user_123abc"
+
+  schemas:
+    ChatRequest:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          description: The user's message content
+          minLength: 1
+          maxLength: 4000
+          example: "What workout should I do today?"
+        content_type:
+          type: string
+          enum: [text, voice, image]
+          default: text
+          description: Type of the message content
+        conversation_id:
+          type: string
+          description: ID of existing conversation to continue
+          example: "conv_abc123xyz"
+        attachments:
+          type: array
+          description: Optional media attachments
+          items:
+            $ref: '#/components/schemas/AttachmentUpload'
+        context_override:
+          type: object
+          description: Optional context hints for the AI
+          additionalProperties: true
+
+    AttachmentUpload:
+      type: object
+      required:
+        - type
+        - data
+        - mime_type
+      properties:
+        type:
+          type: string
+          enum: [image, audio]
+          description: Type of attachment
+        data:
+          type: string
+          format: byte
+          description: Base64-encoded file content
+        mime_type:
+          type: string
+          description: MIME type of the file
+          example: "image/jpeg"
+        filename:
+          type: string
+          description: Optional original filename
+          example: "workout_photo.jpg"
+
+    ChatResponse:
+      type: object
+      required:
+        - message
+        - conversation_id
+        - suggestions
+        - processing_time_ms
+      properties:
+        message:
+          $ref: '#/components/schemas/ChatMessage'
+        conversation_id:
+          type: string
+          description: ID of the conversation
+          example: "conv_abc123xyz"
+        suggestions:
+          type: array
+          description: Contextual quick action suggestions
+          items:
+            $ref: '#/components/schemas/Suggestion'
+        processing_time_ms:
+          type: integer
+          description: Total processing time in milliseconds
+          example: 1250
+        ai_context:
+          $ref: '#/components/schemas/AIContextSummary'
+
+    ChatMessage:
+      type: object
+      required:
+        - id
+        - conversation_id
+        - role
+        - content
+        - content_type
+        - created_at
+      properties:
+        id:
+          type: string
+          description: Unique message identifier
+          example: "msg_xyz789"
+        conversation_id:
+          type: string
+          description: Parent conversation ID
+          example: "conv_abc123xyz"
+        role:
+          type: string
+          enum: [user, assistant, system]
+          description: Role of the message sender
+        content:
+          type: string
+          description: Message text content
+        content_type:
+          type: string
+          enum: [text, voice, image]
+          description: Original content type
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attachment'
+        metadata:
+          $ref: '#/components/schemas/MessageMetadata'
+        created_at:
+          type: string
+          format: date-time
+          description: Message creation timestamp
+
+    Attachment:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "att_123"
+        type:
+          type: string
+          enum: [image, audio]
+        url:
+          type: string
+          format: uri
+          description: URL to access the attachment
+        mime_type:
+          type: string
+          example: "image/jpeg"
+        metadata:
+          type: object
+          additionalProperties: true
+
+    MessageMetadata:
+      type: object
+      properties:
+        tokens_used:
+          type: integer
+          description: Number of tokens used for generation
+          example: 245
+        model:
+          type: string
+          description: Model used for generation
+          example: "gemini-1.5-pro"
+        voice_duration_seconds:
+          type: number
+          description: Duration of voice input/output
+        image_analysis_results:
+          type: object
+          description: Results from image analysis
+
+    Suggestion:
+      type: object
+      required:
+        - id
+        - text
+        - action
+        - category
+      properties:
+        id:
+          type: string
+          example: "sug_001"
+        text:
+          type: string
+          description: Display text for the suggestion
+          example: "Start today's workout"
+        action:
+          type: string
+          description: Action identifier
+          example: "start_scheduled_workout"
+        category:
+          type: string
+          enum: [workout, nutrition, recovery, motivation, general]
+        payload:
+          type: object
+          description: Action-specific data
+          additionalProperties: true
+
+    AIContextSummary:
+      type: object
+      properties:
+        rules_applied:
+          type: array
+          items:
+            type: string
+          description: Rules engine decisions applied
+        ml_insights_used:
+          type: array
+          items:
+            type: string
+          description: ML predictions referenced
+        rag_sources:
+          type: array
+          items:
+            type: string
+          description: RAG documents retrieved
+        confidence_score:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          description: Overall confidence score
+
+    Conversation:
+      type: object
+      required:
+        - id
+        - user_id
+        - status
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          example: "conv_abc123xyz"
+        user_id:
+          type: string
+          example: "user_123"
+        title:
+          type: string
+          description: Auto-generated or user-defined title
+          example: "Workout Planning Discussion"
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatMessage'
+        context:
+          $ref: '#/components/schemas/ConversationContext'
+        status:
+          type: string
+          enum: [active, archived, deleted]
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ConversationContext:
+      type: object
+      properties:
+        summary:
+          type: string
+          description: Rolling summary of conversation
+        key_facts:
+          type: array
+          items:
+            type: string
+        current_topic:
+          type: string
+        user_intent:
+          type: string
+
+    ConversationHistoryResponse:
+      type: object
+      properties:
+        conversations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConversationSummary'
+        total:
+          type: integer
+          description: Total number of conversations
+        limit:
+          type: integer
+        offset:
+          type: integer
+        has_more:
+          type: boolean
+
+    ConversationSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        user_id:
+          type: string
+        title:
+          type: string
+        message_count:
+          type: integer
+        last_message_preview:
+          type: string
+        status:
+          type: string
+          enum: [active, archived, deleted]
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    SuggestionsResponse:
+      type: object
+      properties:
+        suggestions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Suggestion'
+        context:
+          type: object
+          properties:
+            time_of_day:
+              type: string
+              enum: [morning, afternoon, evening, night]
+            user_state:
+              type: string
+            last_activity:
+              type: string
+
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [healthy, degraded, unhealthy]
+        version:
+          type: string
+          example: "1.0.0"
+        timestamp:
+          type: string
+          format: date-time
+        dependencies:
+          type: object
+          properties:
+            firestore:
+              type: string
+              enum: [healthy, unhealthy]
+            redis:
+              type: string
+              enum: [healthy, unhealthy]
+            vertex_ai:
+              type: string
+              enum: [healthy, unhealthy]
+
+    Error:
+      type: object
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+          description: Error code
+        message:
+          type: string
+          description: Human-readable error message
+        details:
+          type: object
+          description: Additional error details
+        request_id:
+          type: string
+          description: Request ID for debugging
+
+  responses:
+    BadRequest:
+      description: Invalid request parameters
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "bad_request"
+            message: "Message content is required"
+            request_id: "req_abc123"
+
+    Unauthorized:
+      description: Authentication required or failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "unauthorized"
+            message: "Invalid or expired authentication token"
+            request_id: "req_abc123"
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "not_found"
+            message: "User not found"
+            request_id: "req_abc123"
+
+    RateLimitExceeded:
+      description: Rate limit exceeded
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "rate_limit_exceeded"
+            message: "You have exceeded your message limit. Please try again later."
+            details:
+              limit: 100
+              reset_at: "2024-01-15T11:00:00Z"
+            request_id: "req_abc123"
+
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "internal_error"
+            message: "An unexpected error occurred"
+            request_id: "req_abc123"
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Firebase ID token
+
+security:
+  - bearerAuth: []

@@ -1,0 +1,740 @@
+openapi: 3.0.3
+info:
+  title: Voice Service API
+  description: |
+    The Voice Service provides speech-to-text and text-to-speech capabilities
+    for the AI Fitness Coach platform. It enables voice-based interactions
+    for workout commands and coaching responses.
+
+    ## Features
+    - Speech-to-Text transcription
+    - Text-to-Speech synthesis
+    - Real-time WebSocket streaming
+
+    ## Authentication
+    All endpoints require API key authentication via the `X-API-Key` header.
+
+    ## WebSocket Streaming
+    The `/voice/stream` endpoint uses WebSocket protocol and is documented
+    separately in the WebSocket section below.
+  version: 1.0.0
+  contact:
+    name: AI Fitness Coach Team
+    email: support@ai-fitness-coach.com
+  license:
+    name: Proprietary
+    url: https://ai-fitness-coach.com/license
+
+servers:
+  - url: http://localhost:8005
+    description: Local development server
+  - url: https://api.ai-fitness-coach.com/voice
+    description: Production server
+
+tags:
+  - name: Transcription
+    description: Speech-to-Text operations
+  - name: Synthesis
+    description: Text-to-Speech operations
+  - name: Streaming
+    description: Real-time voice streaming
+  - name: Health
+    description: Service health endpoints
+
+paths:
+  /voice/transcribe:
+    post:
+      tags:
+        - Transcription
+      summary: Transcribe audio to text
+      description: |
+        Converts an audio file to text using Google Cloud Speech-to-Text.
+
+        Supports various audio formats including WAV, MP3, FLAC, OGG, and WebM.
+        Maximum audio duration is 60 seconds and maximum file size is 10MB.
+      operationId: transcribeAudio
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TranscribeRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TranscribeRequestBase64'
+      responses:
+        '200':
+          description: Successful transcription
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranscribeResponse'
+              examples:
+                success:
+                  summary: Successful transcription
+                  value:
+                    request_id: "req_abc123"
+                    transcript: "Start my morning workout"
+                    confidence: 0.95
+                    language_code: "en-US"
+                    duration_seconds: 2.5
+                    words:
+                      - word: "Start"
+                        start_time: 0.0
+                        end_time: 0.4
+                        confidence: 0.98
+                      - word: "my"
+                        start_time: 0.4
+                        end_time: 0.6
+                        confidence: 0.96
+                      - word: "morning"
+                        start_time: 0.6
+                        end_time: 1.1
+                        confidence: 0.94
+                      - word: "workout"
+                        start_time: 1.1
+                        end_time: 1.8
+                        confidence: 0.93
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                unsupportedFormat:
+                  summary: Unsupported audio format
+                  value:
+                    error:
+                      code: "UNSUPPORTED_FORMAT"
+                      message: "Audio format 'aac' is not supported. Supported formats: wav, mp3, flac, ogg, webm"
+                      request_id: "req_abc123"
+                audioTooLong:
+                  summary: Audio exceeds maximum duration
+                  value:
+                    error:
+                      code: "AUDIO_TOO_LONG"
+                      message: "Audio duration (75s) exceeds maximum allowed (60s)"
+                      request_id: "req_abc123"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: Payload too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                fileTooLarge:
+                  value:
+                    error:
+                      code: "FILE_TOO_LARGE"
+                      message: "File size (15MB) exceeds maximum allowed (10MB)"
+                      request_id: "req_abc123"
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /voice/synthesize:
+    post:
+      tags:
+        - Synthesis
+      summary: Synthesize text to audio
+      description: |
+        Converts text to speech using Google Cloud Text-to-Speech.
+
+        Returns audio in the requested format (default: MP3).
+        Supports SSML input for advanced speech control.
+      operationId: synthesizeSpeech
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SynthesizeRequest'
+            examples:
+              simple:
+                summary: Simple text synthesis
+                value:
+                  text: "Great job! You've completed 10 reps. Take a 30 second rest."
+                  language_code: "en-US"
+              advanced:
+                summary: Advanced synthesis with SSML
+                value:
+                  ssml: "<speak>Great job! <break time='500ms'/> You've completed <emphasis level='strong'>10 reps</emphasis>. Take a 30 second rest.</speak>"
+                  language_code: "en-US"
+                  voice_name: "en-US-Neural2-D"
+                  audio_format: "MP3"
+                  speaking_rate: 1.1
+                  pitch: 0.0
+      responses:
+        '200':
+          description: Successful synthesis
+          content:
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+            audio/wav:
+              schema:
+                type: string
+                format: binary
+            audio/ogg:
+              schema:
+                type: string
+                format: binary
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SynthesizeResponseBase64'
+              examples:
+                base64Response:
+                  summary: Base64 encoded audio response
+                  value:
+                    request_id: "req_def456"
+                    audio_content: "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4Ljc2..."
+                    audio_format: "MP3"
+                    duration_seconds: 3.2
+                    character_count: 52
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request tracking ID
+            X-Audio-Duration:
+              schema:
+                type: number
+              description: Duration of generated audio in seconds
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                textTooLong:
+                  value:
+                    error:
+                      code: "TEXT_TOO_LONG"
+                      message: "Text length (5500 chars) exceeds maximum allowed (5000 chars)"
+                      request_id: "req_def456"
+                invalidSSML:
+                  value:
+                    error:
+                      code: "INVALID_SSML"
+                      message: "SSML parsing error: unclosed tag 'speak' at position 45"
+                      request_id: "req_def456"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /voice/stream:
+    get:
+      tags:
+        - Streaming
+      summary: WebSocket endpoint for real-time voice streaming
+      description: |
+        **Note: This is a WebSocket endpoint, not a standard HTTP endpoint.**
+
+        Establishes a bidirectional WebSocket connection for real-time voice
+        interaction. Supports simultaneous speech-to-text and text-to-speech
+        streaming.
+
+        ## Connection URL
+        ```
+        ws://localhost:8005/voice/stream?token={auth_token}
+        ```
+
+        ## Protocol
+
+        ### Message Types
+
+        #### Client to Server
+
+        1. **Audio Frame** (Binary)
+           - Raw audio bytes in LINEAR16 format
+           - Sample rate: 16kHz
+           - Mono channel
+           - Frame size: 100ms recommended
+
+        2. **Control Message** (JSON)
+           ```json
+           {
+             "type": "control",
+             "action": "start_recognition" | "stop_recognition" | "configure",
+             "config": {
+               "language_code": "en-US",
+               "interim_results": true
+             }
+           }
+           ```
+
+        3. **Synthesis Request** (JSON)
+           ```json
+           {
+             "type": "synthesize",
+             "text": "Your coaching message here",
+             "voice_name": "en-US-Neural2-D"
+           }
+           ```
+
+        #### Server to Client
+
+        1. **Transcription Result** (JSON)
+           ```json
+           {
+             "type": "transcription",
+             "is_final": false,
+             "transcript": "start my",
+             "confidence": 0.85,
+             "timestamp": "2024-01-15T10:30:00.000Z"
+           }
+           ```
+
+        2. **Audio Response** (Binary)
+           - Synthesized audio bytes
+           - Format matches requested output format
+
+        3. **Status Message** (JSON)
+           ```json
+           {
+             "type": "status",
+             "status": "connected" | "recognizing" | "synthesizing" | "error",
+             "message": "Optional status message"
+           }
+           ```
+
+        4. **Error Message** (JSON)
+           ```json
+           {
+             "type": "error",
+             "code": "RECOGNITION_ERROR",
+             "message": "Failed to process audio stream"
+           }
+           ```
+
+        ## Session Lifecycle
+
+        1. Client connects with authentication token
+        2. Server sends `{"type": "status", "status": "connected"}`
+        3. Client sends control message to start recognition
+        4. Client streams audio frames
+        5. Server sends interim/final transcription results
+        6. Client can request synthesis at any time
+        7. Server streams synthesized audio
+        8. Session times out after 5 minutes of inactivity
+
+        ## Error Codes
+
+        | Code | Description |
+        |------|-------------|
+        | AUTH_FAILED | Invalid or expired token |
+        | RECOGNITION_ERROR | Speech recognition failed |
+        | SYNTHESIS_ERROR | Speech synthesis failed |
+        | RATE_LIMITED | Too many requests |
+        | SESSION_TIMEOUT | Session inactive for too long |
+      operationId: streamVoice
+      parameters:
+        - name: token
+          in: query
+          required: true
+          description: Authentication token for WebSocket connection
+          schema:
+            type: string
+      responses:
+        '101':
+          description: Switching Protocols - WebSocket connection established
+        '401':
+          description: Unauthorized - Invalid or missing token
+        '503':
+          description: Service unavailable
+
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Health check endpoint
+      description: Returns the health status of the voice service and its dependencies.
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              examples:
+                healthy:
+                  value:
+                    status: "healthy"
+                    version: "1.0.0"
+                    timestamp: "2024-01-15T10:30:00.000Z"
+                    dependencies:
+                      google_speech_to_text:
+                        status: "healthy"
+                        latency_ms: 45
+                      google_text_to_speech:
+                        status: "healthy"
+                        latency_ms: 38
+        '503':
+          description: Service is unhealthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              examples:
+                unhealthy:
+                  value:
+                    status: "unhealthy"
+                    version: "1.0.0"
+                    timestamp: "2024-01-15T10:30:00.000Z"
+                    dependencies:
+                      google_speech_to_text:
+                        status: "unhealthy"
+                        error: "Connection timeout"
+                      google_text_to_speech:
+                        status: "healthy"
+                        latency_ms: 38
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: API key for authentication
+
+  schemas:
+    TranscribeRequest:
+      type: object
+      required:
+        - audio
+      properties:
+        audio:
+          type: string
+          format: binary
+          description: Audio file to transcribe
+        language_code:
+          type: string
+          description: BCP-47 language code
+          default: "en-US"
+          example: "en-US"
+        enable_word_timestamps:
+          type: boolean
+          description: Include word-level timestamps in response
+          default: false
+        enable_automatic_punctuation:
+          type: boolean
+          description: Add punctuation to transcript
+          default: true
+        profanity_filter:
+          type: boolean
+          description: Filter profane words from transcript
+          default: false
+        model:
+          type: string
+          description: Speech recognition model to use
+          enum:
+            - default
+            - command_and_search
+            - phone_call
+            - video
+          default: "default"
+
+    TranscribeRequestBase64:
+      type: object
+      required:
+        - audio_content
+        - encoding
+      properties:
+        audio_content:
+          type: string
+          format: byte
+          description: Base64-encoded audio data
+        encoding:
+          type: string
+          description: Audio encoding format
+          enum:
+            - LINEAR16
+            - FLAC
+            - MP3
+            - OGG_OPUS
+            - WEBM_OPUS
+          example: "MP3"
+        sample_rate_hertz:
+          type: integer
+          description: Sample rate of the audio
+          minimum: 8000
+          maximum: 48000
+          example: 16000
+        language_code:
+          type: string
+          default: "en-US"
+        enable_word_timestamps:
+          type: boolean
+          default: false
+        enable_automatic_punctuation:
+          type: boolean
+          default: true
+
+    TranscribeResponse:
+      type: object
+      required:
+        - request_id
+        - transcript
+      properties:
+        request_id:
+          type: string
+          description: Unique request identifier
+          example: "req_abc123"
+        transcript:
+          type: string
+          description: Transcribed text
+          example: "Start my morning workout"
+        confidence:
+          type: number
+          format: float
+          description: Overall confidence score (0.0 to 1.0)
+          minimum: 0
+          maximum: 1
+          example: 0.95
+        language_code:
+          type: string
+          description: Detected or specified language
+          example: "en-US"
+        duration_seconds:
+          type: number
+          format: float
+          description: Duration of the audio in seconds
+          example: 2.5
+        words:
+          type: array
+          description: Word-level details (if requested)
+          items:
+            $ref: '#/components/schemas/WordInfo'
+        alternatives:
+          type: array
+          description: Alternative transcriptions
+          items:
+            type: object
+            properties:
+              transcript:
+                type: string
+              confidence:
+                type: number
+
+    WordInfo:
+      type: object
+      properties:
+        word:
+          type: string
+          description: The transcribed word
+          example: "workout"
+        start_time:
+          type: number
+          format: float
+          description: Start time in seconds
+          example: 1.1
+        end_time:
+          type: number
+          format: float
+          description: End time in seconds
+          example: 1.8
+        confidence:
+          type: number
+          format: float
+          description: Confidence score for this word
+          example: 0.93
+
+    SynthesizeRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: Plain text to synthesize (mutually exclusive with ssml)
+          maxLength: 5000
+          example: "Great job! You've completed 10 reps."
+        ssml:
+          type: string
+          description: SSML markup to synthesize (mutually exclusive with text)
+          maxLength: 5000
+          example: "<speak>Great job! <break time='500ms'/> You've completed 10 reps.</speak>"
+        language_code:
+          type: string
+          description: BCP-47 language code
+          default: "en-US"
+          example: "en-US"
+        voice_name:
+          type: string
+          description: Specific voice to use
+          default: "en-US-Neural2-D"
+          example: "en-US-Neural2-D"
+        audio_format:
+          type: string
+          description: Output audio format
+          enum:
+            - MP3
+            - WAV
+            - OGG_OPUS
+            - LINEAR16
+          default: "MP3"
+        speaking_rate:
+          type: number
+          format: float
+          description: Speaking rate (0.25 to 4.0)
+          minimum: 0.25
+          maximum: 4.0
+          default: 1.0
+          example: 1.0
+        pitch:
+          type: number
+          format: float
+          description: Pitch adjustment in semitones (-20.0 to 20.0)
+          minimum: -20.0
+          maximum: 20.0
+          default: 0.0
+          example: 0.0
+        volume_gain_db:
+          type: number
+          format: float
+          description: Volume gain in dB (-96.0 to 16.0)
+          minimum: -96.0
+          maximum: 16.0
+          default: 0.0
+        response_format:
+          type: string
+          description: Response format - binary audio or base64 JSON
+          enum:
+            - binary
+            - base64
+          default: "binary"
+
+    SynthesizeResponseBase64:
+      type: object
+      required:
+        - request_id
+        - audio_content
+        - audio_format
+      properties:
+        request_id:
+          type: string
+          description: Unique request identifier
+          example: "req_def456"
+        audio_content:
+          type: string
+          format: byte
+          description: Base64-encoded audio data
+        audio_format:
+          type: string
+          description: Format of the audio data
+          example: "MP3"
+        duration_seconds:
+          type: number
+          format: float
+          description: Duration of the generated audio
+          example: 3.2
+        character_count:
+          type: integer
+          description: Number of characters synthesized
+          example: 52
+
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - version
+        - timestamp
+      properties:
+        status:
+          type: string
+          enum:
+            - healthy
+            - unhealthy
+            - degraded
+          example: "healthy"
+        version:
+          type: string
+          description: Service version
+          example: "1.0.0"
+        timestamp:
+          type: string
+          format: date-time
+          description: Current server time
+        dependencies:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/DependencyHealth'
+
+    DependencyHealth:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - healthy
+            - unhealthy
+        latency_ms:
+          type: integer
+          description: Latency to dependency in milliseconds
+        error:
+          type: string
+          description: Error message if unhealthy
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+              description: Error code
+              example: "UNSUPPORTED_FORMAT"
+            message:
+              type: string
+              description: Human-readable error message
+              example: "Audio format 'aac' is not supported"
+            request_id:
+              type: string
+              description: Request ID for tracking
+              example: "req_abc123"
+            details:
+              type: object
+              description: Additional error details
+              additionalProperties: true
+
+  responses:
+    Unauthorized:
+      description: Authentication failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            missingKey:
+              value:
+                error:
+                  code: "UNAUTHORIZED"
+                  message: "Missing or invalid API key"
+
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            internalError:
+              value:
+                error:
+                  code: "INTERNAL_ERROR"
+                  message: "An unexpected error occurred"
+                  request_id: "req_xyz789"

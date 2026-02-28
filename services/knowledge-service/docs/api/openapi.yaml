@@ -1,0 +1,1140 @@
+openapi: 3.0.3
+info:
+  title: Knowledge Service API
+  description: |
+    The Knowledge Service provides document management, semantic search, and RAG (Retrieval-Augmented Generation)
+    capabilities for the AI Fitness Coach platform. It handles document ingestion, chunking, embedding generation,
+    and context retrieval for coaching queries.
+  version: 1.0.0
+  contact:
+    name: AI Fitness Coach Team
+    email: support@aifitnesscoach.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:8008
+    description: Local development server
+  - url: https://api.aifitnesscoach.com/knowledge
+    description: Production server
+
+tags:
+  - name: Documents
+    description: Document upload, management, and indexing operations
+  - name: Search
+    description: Semantic search and RAG context retrieval
+  - name: Embeddings
+    description: Text embedding generation
+  - name: Health
+    description: Service health and readiness checks
+
+security:
+  - BearerAuth: []
+
+paths:
+  /knowledge/documents:
+    post:
+      tags:
+        - Documents
+      summary: Upload and ingest document
+      description: |
+        Upload a document for ingestion into the knowledge base. The document will be processed,
+        chunked, and embeddings will be generated for semantic search capabilities.
+      operationId: uploadDocument
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UploadDocumentRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadDocumentJsonRequest'
+      responses:
+        '201':
+          description: Document uploaded and ingestion started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    get:
+      tags:
+        - Documents
+      summary: List documents with pagination
+      description: Retrieve a paginated list of all documents in the knowledge base.
+      operationId: listDocuments
+      parameters:
+        - name: page
+          in: query
+          description: Page number (1-indexed)
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: page_size
+          in: query
+          description: Number of documents per page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: status
+          in: query
+          description: Filter by document status
+          schema:
+            $ref: '#/components/schemas/DocumentStatus'
+        - name: category
+          in: query
+          description: Filter by document category
+          schema:
+            type: string
+        - name: sort_by
+          in: query
+          description: Field to sort by
+          schema:
+            type: string
+            enum: [created_at, updated_at, title, status]
+            default: created_at
+        - name: sort_order
+          in: query
+          description: Sort order
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+      responses:
+        '200':
+          description: List of documents
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /knowledge/documents/{document_id}:
+    get:
+      tags:
+        - Documents
+      summary: Get document details
+      description: Retrieve detailed information about a specific document including its metadata and processing status.
+      operationId: getDocument
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+        - name: include_chunks
+          in: query
+          description: Include document chunks in response
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Document details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    delete:
+      tags:
+        - Documents
+      summary: Delete document
+      description: |
+        Delete a document from the knowledge base. This will remove the document,
+        all its chunks, and associated embeddings from the vector store.
+      operationId: deleteDocument
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+      responses:
+        '204':
+          description: Document deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /knowledge/documents/{document_id}/reindex:
+    post:
+      tags:
+        - Documents
+      summary: Re-index document
+      description: |
+        Trigger re-indexing of a document. This will regenerate chunks and embeddings
+        using the current processing configuration.
+      operationId: reindexDocument
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReindexRequest'
+      responses:
+        '202':
+          description: Re-indexing started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReindexResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /knowledge/search:
+    post:
+      tags:
+        - Search
+      summary: Semantic search with query
+      description: |
+        Perform semantic search across the knowledge base using natural language queries.
+        Returns relevant document chunks ranked by similarity.
+      operationId: semanticSearch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchQuery'
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /knowledge/context:
+    post:
+      tags:
+        - Search
+      summary: Get RAG context for coaching query
+      description: |
+        Retrieve relevant context from the knowledge base for a coaching query.
+        This endpoint is optimized for RAG workflows and returns formatted context
+        suitable for LLM consumption.
+      operationId: getRAGContext
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RAGContextRequest'
+      responses:
+        '200':
+          description: RAG context retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RAGContext'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /knowledge/embeddings:
+    post:
+      tags:
+        - Embeddings
+      summary: Generate embeddings for text
+      description: |
+        Generate vector embeddings for the provided text. Useful for custom
+        similarity computations or external vector store integrations.
+      operationId: generateEmbeddings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmbeddingsRequest'
+      responses:
+        '200':
+          description: Embeddings generated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmbeddingsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Health check
+      description: Check if the service is running and healthy.
+      operationId: healthCheck
+      security: []
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: Service is unhealthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /ready:
+    get:
+      tags:
+        - Health
+      summary: Readiness check
+      description: |
+        Check if the service is ready to accept requests. This includes checking
+        database connections, vector store availability, and embedding model status.
+      operationId: readinessCheck
+      security: []
+      responses:
+        '200':
+          description: Service is ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadinessResponse'
+        '503':
+          description: Service is not ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadinessResponse'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from the authentication service
+
+  parameters:
+    DocumentId:
+      name: document_id
+      in: path
+      required: true
+      description: Unique identifier of the document
+      schema:
+        type: string
+        format: uuid
+        example: "550e8400-e29b-41d4-a716-446655440000"
+
+  schemas:
+    # Document Schemas
+    Document:
+      type: object
+      required:
+        - id
+        - title
+        - status
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique document identifier
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        title:
+          type: string
+          description: Document title
+          example: "Strength Training Fundamentals"
+        description:
+          type: string
+          description: Document description
+          example: "Comprehensive guide to strength training principles"
+        status:
+          $ref: '#/components/schemas/DocumentStatus'
+        metadata:
+          $ref: '#/components/schemas/DocumentMetadata'
+        chunk_count:
+          type: integer
+          description: Number of chunks generated from the document
+          example: 25
+        file_size:
+          type: integer
+          format: int64
+          description: File size in bytes
+          example: 1048576
+        file_type:
+          type: string
+          description: MIME type of the document
+          example: "application/pdf"
+        created_at:
+          type: string
+          format: date-time
+          description: Document creation timestamp
+          example: "2024-01-15T10:30:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          description: Last update timestamp
+          example: "2024-01-15T12:45:00Z"
+
+    DocumentDetail:
+      allOf:
+        - $ref: '#/components/schemas/Document'
+        - type: object
+          properties:
+            chunks:
+              type: array
+              items:
+                $ref: '#/components/schemas/DocumentChunk'
+              description: Document chunks (only included if requested)
+            processing_info:
+              $ref: '#/components/schemas/ProcessingInfo'
+
+    DocumentChunk:
+      type: object
+      required:
+        - id
+        - document_id
+        - content
+        - chunk_index
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique chunk identifier
+          example: "660e8400-e29b-41d4-a716-446655440001"
+        document_id:
+          type: string
+          format: uuid
+          description: Parent document identifier
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        content:
+          type: string
+          description: Chunk text content
+          example: "Progressive overload is the gradual increase of stress placed upon the body during exercise training..."
+        chunk_index:
+          type: integer
+          description: Index of this chunk within the document
+          example: 5
+        start_offset:
+          type: integer
+          description: Starting character offset in original document
+          example: 2500
+        end_offset:
+          type: integer
+          description: Ending character offset in original document
+          example: 3000
+        metadata:
+          type: object
+          additionalProperties: true
+          description: Additional chunk metadata
+          example:
+            section: "Chapter 2"
+            page: 15
+        embedding_id:
+          type: string
+          description: Reference to the embedding in vector store
+          example: "emb_550e8400"
+
+    DocumentMetadata:
+      type: object
+      properties:
+        author:
+          type: string
+          description: Document author
+          example: "Dr. John Smith"
+        category:
+          type: string
+          description: Document category
+          example: "Exercise Science"
+        tags:
+          type: array
+          items:
+            type: string
+          description: Document tags for filtering
+          example: ["strength", "training", "fundamentals"]
+        source:
+          type: string
+          description: Document source
+          example: "Internal Knowledge Base"
+        language:
+          type: string
+          description: Document language code
+          example: "en"
+        version:
+          type: string
+          description: Document version
+          example: "1.2"
+        custom:
+          type: object
+          additionalProperties: true
+          description: Custom metadata fields
+
+    DocumentStatus:
+      type: string
+      enum:
+        - pending
+        - processing
+        - indexed
+        - failed
+        - archived
+      description: Document processing status
+      example: "indexed"
+
+    ProcessingInfo:
+      type: object
+      properties:
+        started_at:
+          type: string
+          format: date-time
+          description: Processing start time
+        completed_at:
+          type: string
+          format: date-time
+          description: Processing completion time
+        duration_ms:
+          type: integer
+          description: Processing duration in milliseconds
+        error_message:
+          type: string
+          description: Error message if processing failed
+        embedding_model:
+          type: string
+          description: Model used for embedding generation
+          example: "text-embedding-3-small"
+        chunk_strategy:
+          type: string
+          description: Chunking strategy used
+          example: "semantic"
+
+    # Request Schemas
+    UploadDocumentRequest:
+      type: object
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: Document file to upload
+        title:
+          type: string
+          description: Document title (defaults to filename if not provided)
+        description:
+          type: string
+          description: Document description
+        metadata:
+          $ref: '#/components/schemas/DocumentMetadata'
+        chunk_size:
+          type: integer
+          minimum: 100
+          maximum: 8000
+          default: 1000
+          description: Target chunk size in characters
+        chunk_overlap:
+          type: integer
+          minimum: 0
+          maximum: 500
+          default: 200
+          description: Overlap between chunks in characters
+
+    UploadDocumentJsonRequest:
+      type: object
+      required:
+        - content
+        - title
+      properties:
+        content:
+          type: string
+          description: Document text content
+        title:
+          type: string
+          description: Document title
+        description:
+          type: string
+          description: Document description
+        metadata:
+          $ref: '#/components/schemas/DocumentMetadata'
+        chunk_size:
+          type: integer
+          minimum: 100
+          maximum: 8000
+          default: 1000
+          description: Target chunk size in characters
+        chunk_overlap:
+          type: integer
+          minimum: 0
+          maximum: 500
+          default: 200
+          description: Overlap between chunks in characters
+
+    ReindexRequest:
+      type: object
+      properties:
+        chunk_size:
+          type: integer
+          minimum: 100
+          maximum: 8000
+          description: New target chunk size in characters
+        chunk_overlap:
+          type: integer
+          minimum: 0
+          maximum: 500
+          description: New overlap between chunks
+        force:
+          type: boolean
+          default: false
+          description: Force re-indexing even if document is already indexed
+
+    # Search Schemas
+    SearchQuery:
+      type: object
+      required:
+        - query
+      properties:
+        query:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Natural language search query
+          example: "What are the best exercises for building core strength?"
+        top_k:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 10
+          description: Number of results to return
+        min_score:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          default: 0.5
+          description: Minimum similarity score threshold
+        filters:
+          $ref: '#/components/schemas/SearchFilters'
+        include_metadata:
+          type: boolean
+          default: true
+          description: Include document metadata in results
+
+    SearchFilters:
+      type: object
+      properties:
+        document_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Filter by specific document IDs
+        categories:
+          type: array
+          items:
+            type: string
+          description: Filter by document categories
+        tags:
+          type: array
+          items:
+            type: string
+          description: Filter by document tags
+        date_from:
+          type: string
+          format: date-time
+          description: Filter documents created after this date
+        date_to:
+          type: string
+          format: date-time
+          description: Filter documents created before this date
+
+    SearchResult:
+      type: object
+      required:
+        - chunk_id
+        - document_id
+        - content
+        - score
+      properties:
+        chunk_id:
+          type: string
+          format: uuid
+          description: Chunk identifier
+        document_id:
+          type: string
+          format: uuid
+          description: Parent document identifier
+        document_title:
+          type: string
+          description: Parent document title
+        content:
+          type: string
+          description: Chunk content
+        score:
+          type: number
+          format: float
+          description: Similarity score (0-1)
+          example: 0.89
+        metadata:
+          type: object
+          additionalProperties: true
+          description: Combined document and chunk metadata
+        highlights:
+          type: array
+          items:
+            type: string
+          description: Highlighted snippets matching the query
+
+    SearchResponse:
+      type: object
+      required:
+        - results
+        - total_results
+        - query_time_ms
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchResult'
+        total_results:
+          type: integer
+          description: Total number of matching results
+        query_time_ms:
+          type: integer
+          description: Query execution time in milliseconds
+        query:
+          type: string
+          description: The original search query
+
+    # RAG Context Schemas
+    RAGContextRequest:
+      type: object
+      required:
+        - query
+      properties:
+        query:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Coaching query requiring context
+          example: "How should I structure a workout plan for a beginner looking to lose weight?"
+        user_context:
+          $ref: '#/components/schemas/UserContext'
+        max_tokens:
+          type: integer
+          minimum: 100
+          maximum: 8000
+          default: 2000
+          description: Maximum tokens in the context response
+        top_k:
+          type: integer
+          minimum: 1
+          maximum: 20
+          default: 5
+          description: Number of context chunks to retrieve
+        include_sources:
+          type: boolean
+          default: true
+          description: Include source references in context
+
+    UserContext:
+      type: object
+      description: User information for personalized context retrieval
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          description: User identifier
+        fitness_level:
+          type: string
+          enum: [beginner, intermediate, advanced]
+          description: User's fitness level
+        goals:
+          type: array
+          items:
+            type: string
+          description: User's fitness goals
+        preferences:
+          type: object
+          additionalProperties: true
+          description: User preferences
+
+    RAGContext:
+      type: object
+      required:
+        - context
+        - sources
+      properties:
+        context:
+          type: string
+          description: Formatted context for LLM consumption
+          example: "Based on exercise science principles, beginners should focus on..."
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContextSource'
+        total_tokens:
+          type: integer
+          description: Estimated token count of the context
+        relevance_score:
+          type: number
+          format: float
+          description: Overall relevance score of the context
+
+    ContextSource:
+      type: object
+      properties:
+        document_id:
+          type: string
+          format: uuid
+        document_title:
+          type: string
+        chunk_id:
+          type: string
+          format: uuid
+        relevance_score:
+          type: number
+          format: float
+        excerpt:
+          type: string
+          description: Brief excerpt from the source
+
+    # Embeddings Schemas
+    EmbeddingsRequest:
+      type: object
+      required:
+        - texts
+      properties:
+        texts:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          maxItems: 100
+          description: List of texts to generate embeddings for
+          example: ["What is progressive overload?", "Benefits of compound exercises"]
+        model:
+          type: string
+          default: "text-embedding-3-small"
+          description: Embedding model to use
+          example: "text-embedding-3-small"
+
+    EmbeddingsResponse:
+      type: object
+      required:
+        - embeddings
+        - model
+        - usage
+      properties:
+        embeddings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Embedding'
+        model:
+          type: string
+          description: Model used for embedding generation
+        usage:
+          $ref: '#/components/schemas/EmbeddingUsage'
+
+    Embedding:
+      type: object
+      required:
+        - index
+        - embedding
+      properties:
+        index:
+          type: integer
+          description: Index corresponding to input text
+        embedding:
+          type: array
+          items:
+            type: number
+            format: float
+          description: Vector embedding
+
+    EmbeddingUsage:
+      type: object
+      properties:
+        prompt_tokens:
+          type: integer
+          description: Number of tokens processed
+        total_tokens:
+          type: integer
+          description: Total tokens used
+
+    # Response Schemas
+    DocumentListResponse:
+      type: object
+      required:
+        - documents
+        - pagination
+      properties:
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/Document'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    Pagination:
+      type: object
+      required:
+        - page
+        - page_size
+        - total_items
+        - total_pages
+      properties:
+        page:
+          type: integer
+          description: Current page number
+          example: 1
+        page_size:
+          type: integer
+          description: Items per page
+          example: 20
+        total_items:
+          type: integer
+          description: Total number of items
+          example: 150
+        total_pages:
+          type: integer
+          description: Total number of pages
+          example: 8
+        has_next:
+          type: boolean
+          description: Whether there is a next page
+        has_previous:
+          type: boolean
+          description: Whether there is a previous page
+
+    ReindexResponse:
+      type: object
+      required:
+        - document_id
+        - status
+        - message
+      properties:
+        document_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [accepted, already_processing]
+        message:
+          type: string
+          example: "Re-indexing started successfully"
+        estimated_completion:
+          type: string
+          format: date-time
+          description: Estimated completion time
+
+    # Health Schemas
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - timestamp
+      properties:
+        status:
+          type: string
+          enum: [healthy, unhealthy]
+          description: Overall health status
+        timestamp:
+          type: string
+          format: date-time
+          description: Health check timestamp
+        version:
+          type: string
+          description: Service version
+          example: "1.0.0"
+        uptime_seconds:
+          type: integer
+          description: Service uptime in seconds
+
+    ReadinessResponse:
+      type: object
+      required:
+        - ready
+        - checks
+      properties:
+        ready:
+          type: boolean
+          description: Overall readiness status
+        checks:
+          type: object
+          properties:
+            database:
+              $ref: '#/components/schemas/ComponentCheck'
+            vector_store:
+              $ref: '#/components/schemas/ComponentCheck'
+            embedding_model:
+              $ref: '#/components/schemas/ComponentCheck'
+            cache:
+              $ref: '#/components/schemas/ComponentCheck'
+
+    ComponentCheck:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum: [up, down, degraded]
+        latency_ms:
+          type: integer
+          description: Component response latency
+        message:
+          type: string
+          description: Additional status information
+
+    # Error Schemas
+    Error:
+      type: object
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+          description: Error code
+          example: "VALIDATION_ERROR"
+        message:
+          type: string
+          description: Human-readable error message
+          example: "Invalid request parameters"
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorDetail'
+        request_id:
+          type: string
+          description: Request tracking ID
+          example: "req_550e8400"
+        timestamp:
+          type: string
+          format: date-time
+
+    ErrorDetail:
+      type: object
+      properties:
+        field:
+          type: string
+          description: Field that caused the error
+        message:
+          type: string
+          description: Detailed error message
+        code:
+          type: string
+          description: Specific error code
+
+  responses:
+    BadRequest:
+      description: Bad request - invalid parameters or request body
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "VALIDATION_ERROR"
+            message: "Invalid request parameters"
+            details:
+              - field: "query"
+                message: "Query must not be empty"
+                code: "REQUIRED_FIELD"
+            request_id: "req_550e8400"
+            timestamp: "2024-01-15T10:30:00Z"
+
+    Unauthorized:
+      description: Unauthorized - missing or invalid authentication token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "UNAUTHORIZED"
+            message: "Invalid or expired authentication token"
+            request_id: "req_550e8401"
+            timestamp: "2024-01-15T10:30:00Z"
+
+    Forbidden:
+      description: Forbidden - insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "FORBIDDEN"
+            message: "You do not have permission to access this resource"
+            request_id: "req_550e8402"
+            timestamp: "2024-01-15T10:30:00Z"
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "NOT_FOUND"
+            message: "Document not found"
+            request_id: "req_550e8403"
+            timestamp: "2024-01-15T10:30:00Z"
+
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "INTERNAL_ERROR"
+            message: "An unexpected error occurred"
+            request_id: "req_550e8404"
+            timestamp: "2024-01-15T10:30:00Z"

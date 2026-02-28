@@ -1,0 +1,238 @@
+# GCP Project Configuration
+# This file defines all GCP resources needed for the AI Fitness Coach platform
+
+project:
+  name: ai-fitness-coach
+  region: us-central1
+  zones:
+    - us-central1-a
+    - us-central1-b
+  billing_account: "" # Set your billing account ID
+
+# Required APIs
+apis:
+  - run.googleapis.com                    # Cloud Run
+  - cloudfunctions.googleapis.com         # Cloud Functions
+  - firestore.googleapis.com              # Firestore
+  - storage.googleapis.com                # Cloud Storage
+  - secretmanager.googleapis.com          # Secret Manager
+  - pubsub.googleapis.com                 # Pub/Sub
+  - speech.googleapis.com                 # Speech-to-Text
+  - texttospeech.googleapis.com           # Text-to-Speech
+  - aiplatform.googleapis.com             # Vertex AI
+  - bigquery.googleapis.com               # BigQuery
+  - cloudscheduler.googleapis.com         # Cloud Scheduler
+  - firebase.googleapis.com               # Firebase
+  - identitytoolkit.googleapis.com        # Identity Platform
+  - cloudbuild.googleapis.com             # Cloud Build
+  - artifactregistry.googleapis.com       # Artifact Registry
+  - logging.googleapis.com                # Cloud Logging
+  - monitoring.googleapis.com             # Cloud Monitoring
+  - cloudtrace.googleapis.com             # Cloud Trace
+  - dns.googleapis.com                    # Cloud DNS
+
+# Firebase Configuration
+firebase:
+  auth_providers:
+    - email_password: true
+    - google: true
+    - apple: true
+    - phone: true
+  firestore:
+    mode: NATIVE
+    location: us-central1
+  hosting:
+    sites:
+      - ai-fitness-coach
+
+# Cloud Run Services
+cloud_run:
+  services:
+    - name: user-service
+      region: us-central1
+      min_instances: 1
+      max_instances: 3
+      memory: 256Mi
+      cpu: "1"
+      timeout: 60s
+      concurrency: 80
+
+    - name: health-service
+      region: us-central1
+      min_instances: 1
+      max_instances: 3
+      memory: 512Mi
+      cpu: "1"
+      timeout: 120s
+      concurrency: 50
+
+    - name: coaching-service
+      region: us-central1
+      min_instances: 1  # Keep warm for AI orchestration
+      max_instances: 5
+      memory: 1Gi  # Higher memory for AI orchestration
+      cpu: "2"
+      timeout: 300s  # Longer timeout for LLM calls
+      concurrency: 40
+      description: "AI Orchestrator - coordinates Rules, ML, RAG, LLM"
+
+    - name: knowledge-service
+      region: us-central1
+      min_instances: 1
+      max_instances: 3
+      memory: 1Gi  # Memory for embedding operations
+      cpu: "2"
+      timeout: 180s
+      concurrency: 30
+      description: "Vertex RAG - document ingestion and semantic search"
+
+    - name: chat-service
+      region: us-central1
+      min_instances: 1
+      max_instances: 3
+      memory: 512Mi
+      cpu: "1"
+      timeout: 300s
+      concurrency: 20
+
+    - name: voice-service
+      region: us-central1
+      min_instances: 1
+      max_instances: 2
+      memory: 512Mi
+      cpu: "1"
+      timeout: 60s
+      concurrency: 30
+
+    - name: ml-prediction-service
+      region: us-central1
+      min_instances: 1
+      max_instances: 2
+      memory: 1Gi
+      cpu: "1"
+      timeout: 120s
+      concurrency: 40
+
+    - name: admin-service
+      region: us-central1
+      min_instances: 1
+      max_instances: 2
+      memory: 256Mi
+      cpu: "1"
+      timeout: 60s
+      concurrency: 80
+
+# Cloud Functions
+cloud_functions:
+  functions:
+    - name: notification-handler
+      trigger: pubsub
+      topic: notifications
+      memory: 256Mi
+      timeout: 60s
+      runtime: python311
+
+    - name: analytics-processor
+      trigger: pubsub
+      topic: analytics-events
+      memory: 512Mi
+      timeout: 300s
+      runtime: python311
+
+    - name: health-sync-scheduler
+      trigger: scheduler
+      schedule: "*/15 * * * *"
+      memory: 512Mi
+      timeout: 540s
+      runtime: python311
+
+    - name: data-cleanup
+      trigger: scheduler
+      schedule: "0 2 * * *"
+      memory: 256Mi
+      timeout: 300s
+      runtime: python311
+
+# Pub/Sub Topics
+pubsub:
+  topics:
+    - name: notifications
+      subscriptions:
+        - name: notification-handler-sub
+          ack_deadline: 60
+
+    - name: analytics-events
+      subscriptions:
+        - name: analytics-processor-sub
+          ack_deadline: 300
+
+    - name: health-sync-events
+      subscriptions:
+        - name: health-sync-sub
+          ack_deadline: 120
+
+# Cloud Storage Buckets
+storage:
+  buckets:
+    - name: ${PROJECT_ID}-media
+      location: US
+      storage_class: STANDARD
+      cors:
+        - origin: ["*"]
+          method: ["GET"]
+          max_age_seconds: 3600
+
+    - name: ${PROJECT_ID}-exports
+      location: US
+      storage_class: STANDARD
+      lifecycle:
+        - action: Delete
+          condition:
+            age: 30
+
+    - name: ${PROJECT_ID}-knowledge-base
+      location: US
+      storage_class: STANDARD
+
+# BigQuery
+bigquery:
+  datasets:
+    - name: analytics
+      location: US
+      description: Analytics data warehouse
+      tables:
+        - user_events
+        - ai_interactions
+        - health_metrics_aggregated
+        - feature_usage
+
+# Secret Manager Secrets
+secrets:
+  - FITBIT_CLIENT_ID
+  - FITBIT_CLIENT_SECRET
+  - GOOGLE_FIT_CLIENT_ID
+  - GOOGLE_FIT_CLIENT_SECRET
+  - SENDGRID_API_KEY
+  - SENTRY_DSN
+  - FIREBASE_SERVICE_ACCOUNT_KEY
+  - VERTEX_AI_SERVICE_ACCOUNT_KEY
+
+# Monitoring & Alerting
+monitoring:
+  notification_channels:
+    - type: email
+      email: alerts@yourdomain.com
+
+  alert_policies:
+    - name: high-error-rate
+      condition:
+        metric: run.googleapis.com/request_count
+        filter: response_code_class="5xx"
+        threshold: 10
+        duration: 300s
+
+    - name: high-latency
+      condition:
+        metric: run.googleapis.com/request_latencies
+        threshold: 5000  # 5 seconds
+        duration: 300s

@@ -1,0 +1,1966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wearable Data Ingestion Architecture - AI Fitness Coach</title>
+<style>
+/* ===== CSS RESET & BASE ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; font-size: 16px; }
+body { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif; color: #1e293b; background: #f1f5f9; line-height: 1.7; }
+
+/* ===== SIDEBAR ===== */
+.sidebar { position: fixed; top: 0; left: 0; width: 280px; height: 100vh; background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%); color: #e2e8f0; overflow-y: auto; z-index: 100; padding: 0 0 2rem 0; }
+.sidebar-header { padding: 1.5rem 1.25rem 1rem; border-bottom: 1px solid #334155; }
+.sidebar-header h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.1em; color: #60a5fa; margin-bottom: 0.25rem; }
+.sidebar-header p { font-size: 0.75rem; color: #94a3b8; }
+.sidebar nav { padding: 1rem 0; }
+.sidebar nav a { display: block; padding: 0.5rem 1.25rem; font-size: 0.82rem; color: #cbd5e1; text-decoration: none; border-left: 3px solid transparent; transition: all 0.2s ease; }
+.sidebar nav a:hover { background: rgba(96,165,250,0.1); color: #60a5fa; border-left-color: #60a5fa; }
+.sidebar nav a.section-label { font-weight: 600; color: #e2e8f0; margin-top: 0.5rem; }
+.sidebar nav .nav-divider { height: 1px; background: #334155; margin: 0.75rem 1.25rem; }
+
+/* ===== MAIN CONTENT ===== */
+.main { margin-left: 280px; padding: 0; min-height: 100vh; background: #ffffff; }
+
+/* ===== HEADER BANNER ===== */
+.header-banner { background: linear-gradient(135deg, #1e3a5f 0%, #0f172a 50%, #1e293b 100%); color: #fff; padding: 3rem 3rem 2.5rem; border-bottom: 4px solid #3b82f6; }
+.header-banner h1 { font-size: 2rem; font-weight: 700; margin-bottom: 0.75rem; letter-spacing: -0.02em; }
+.header-banner .meta-row { display: flex; flex-wrap: wrap; gap: 1.5rem; font-size: 0.9rem; color: #93c5fd; }
+.header-banner .meta-row span { display: flex; align-items: center; gap: 0.4rem; }
+.header-banner .meta-row .badge { display: inline-block; background: #3b82f6; color: #fff; padding: 0.15rem 0.6rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; }
+
+/* ===== CONTENT AREA ===== */
+.content { max-width: 960px; margin: 0 auto; padding: 2.5rem 3rem 4rem; }
+
+/* ===== TYPOGRAPHY ===== */
+h2 { font-size: 1.65rem; font-weight: 700; color: #0f172a; margin: 3rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid #e2e8f0; }
+h2:first-of-type { margin-top: 0; }
+h3 { font-size: 1.2rem; font-weight: 600; color: #1e40af; margin: 2rem 0 0.75rem; }
+h4 { font-size: 1.05rem; font-weight: 600; color: #334155; margin: 1.5rem 0 0.5rem; }
+p { margin: 0.75rem 0; color: #334155; }
+strong { color: #0f172a; }
+hr { border: none; border-top: 1px solid #e2e8f0; margin: 2.5rem 0; }
+
+/* ===== TABLES ===== */
+.table-wrap { overflow-x: auto; margin: 1rem 0 1.5rem; border-radius: 8px; border: 1px solid #e2e8f0; }
+table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+thead th { background: #f0f4ff; color: #1e3a5f; font-weight: 600; padding: 0.7rem 0.9rem; text-align: left; border-bottom: 2px solid #bfdbfe; white-space: nowrap; }
+tbody td { padding: 0.6rem 0.9rem; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+tbody tr:nth-child(even) { background: #f8fafc; }
+tbody tr:hover { background: #eff6ff; }
+td code, th code { background: #eef2ff; padding: 0.1rem 0.35rem; border-radius: 3px; font-size: 0.82rem; color: #4338ca; }
+
+/* ===== CODE BLOCKS ===== */
+pre { background: #0f172a; color: #e2e8f0; padding: 1.25rem 1.5rem; border-radius: 8px; overflow-x: auto; font-family: "Cascadia Code", "Fira Code", "JetBrains Mono", Consolas, monospace; font-size: 0.82rem; line-height: 1.6; margin: 1rem 0 1.5rem; border: 1px solid #1e293b; }
+pre.diagram { background: #0c1222; border-color: #1e3a5f; color: #93c5fd; font-size: 0.78rem; line-height: 1.45; }
+code { font-family: "Cascadia Code", "Fira Code", Consolas, monospace; font-size: 0.85em; }
+p code, li code { background: #f0f4ff; color: #4338ca; padding: 0.1rem 0.4rem; border-radius: 4px; font-size: 0.84em; }
+
+/* ===== KEYWORD HIGHLIGHTS IN CODE ===== */
+.kw { color: #c084fc; }
+.fn { color: #67e8f9; }
+.st { color: #86efac; }
+.cm { color: #64748b; font-style: italic; }
+.nb { color: #fbbf24; }
+.op { color: #f472b6; }
+.dc { color: #94a3b8; font-style: italic; }
+.nu { color: #fbbf24; }
+
+/* ===== BLOCKQUOTES ===== */
+blockquote { background: #fffbeb; border-left: 4px solid #f59e0b; padding: 1rem 1.25rem; margin: 1rem 0 1.5rem; border-radius: 0 6px 6px 0; font-size: 0.92rem; color: #92400e; }
+blockquote strong { color: #78350f; }
+
+/* ===== LISTS ===== */
+ul, ol { margin: 0.5rem 0 1rem 1.5rem; }
+li { margin: 0.3rem 0; color: #334155; }
+li strong { color: #0f172a; }
+
+/* ===== SECTION IDS ===== */
+[id] { scroll-margin-top: 1rem; }
+
+/* ===== PRINT ===== */
+@media print {
+  .sidebar { display: none; }
+  .main { margin-left: 0; }
+  .header-banner { background: #1e3a5f !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  pre { white-space: pre-wrap; word-break: break-all; }
+  .table-wrap { overflow: visible; }
+  h2, h3 { break-after: avoid; }
+  table { break-inside: avoid; }
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 900px) {
+  .sidebar { display: none; }
+  .main { margin-left: 0; }
+  .content { padding: 1.5rem; }
+  .header-banner { padding: 2rem 1.5rem; }
+  .header-banner h1 { font-size: 1.5rem; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== SIDEBAR ===== -->
+<aside class="sidebar">
+<div class="sidebar-header">
+<h2>AI Fitness Coach</h2>
+<p>Wearable Data Ingestion<br>Design Document</p>
+</div>
+<nav>
+<a href="#section-1">1. Executive Summary</a>
+<a href="#section-2">2. Multi-Device Capability Matrix</a>
+<a href="#section-3">3. Ingestion Pattern Design</a>
+<a href="#section-4">4. Unified Canonical Data Model</a>
+<a href="#section-5">5. Data Transformation Layer</a>
+<a href="#section-6">6. Conflict Resolution Strategy</a>
+<a href="#section-7">7. Device Connector Architecture</a>
+<a href="#section-8">8. Scalability Design</a>
+<a href="#section-9">9. Changes to Current System</a>
+<a href="#section-10">10. Security and Privacy</a>
+<a href="#section-11">11. Monitoring and Observability</a>
+<a href="#section-12">12. Implementation Roadmap</a>
+<div class="nav-divider"></div>
+<a href="#appendix-a">Appendix A: Connector Registry</a>
+<a href="#appendix-b">Appendix B: Event Types</a>
+<a href="#appendix-c">Appendix C: Configuration</a>
+</nav>
+</aside>
+
+<!-- ===== MAIN ===== -->
+<div class="main">
+
+<!-- HEADER BANNER -->
+<header class="header-banner">
+<h1>Wearable Data Ingestion Architecture &mdash; Design Document</h1>
+<div class="meta-row">
+<span><strong>Project:</strong> AI Fitness Coach</span>
+<span><strong>Author:</strong> Architecture Team</span>
+<span><strong>Date:</strong> February 2026</span>
+<span><strong>Status:</strong> <span class="badge">Design Phase</span></span>
+</div>
+<div class="meta-row" style="margin-top:0.5rem;">
+<span><strong>Scope:</strong> Multi-device wearable data ingestion pipeline for Fitbit, Apple Watch, Garmin, Google Fit, and Whoop</span>
+</div>
+</header>
+
+<div class="content">
+
+<!-- ============================================================ -->
+<!-- SECTION 1: EXECUTIVE SUMMARY                                  -->
+<!-- ============================================================ -->
+<h2 id="section-1">1. Executive Summary</h2>
+
+<h3>1.1 Current State</h3>
+<p>The AI Fitness Coach platform currently supports <strong>only Fitabase CSV batch ingestion</strong> for wearable device data. The health-service (port 8002) reads pre-merged CSV files from a local filesystem, auto-discovers users from the <code>Id</code> column, and batch-upserts data into 7 fact tables using PostgreSQL <code>INSERT ... ON CONFLICT DO UPDATE</code> with 5000-row batches.</p>
+
+<p><strong>What exists today:</strong></p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Component</th><th>Current Implementation</th></tr></thead>
+<tbody>
+<tr><td><strong>Data Source</strong></td><td>Fitabase CSV files only (<code>*_merged.csv</code>)</td></tr>
+<tr><td><strong>Ingestion</strong></td><td>Synchronous CSV parsing in health-service background task</td></tr>
+<tr><td><strong>Database</strong></td><td>11 tables in <code>device</code> schema (7 fact + 4 dimension/config)</td></tr>
+<tr><td><strong>User Identity</strong></td><td>Integer <code>user_id</code> (device schema) disconnected from Firebase UID (public schema)</td></tr>
+<tr><td><strong>OAuth</strong></td><td>Stub handlers in <code>sync_service.py</code> &mdash; no actual API integration</td></tr>
+<tr><td><strong>Mobile</strong></td><td>Mock device connection in Flutter &mdash; no real HealthKit/Health Connect</td></tr>
+<tr><td><strong>Scale</strong></td><td>Single-process ingestion, no partitioning, no queue</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><strong>Key files:</strong></p>
+<pre>services/health-service/src/services/ingestion_service.py  &mdash; CSV ingestion engine
+services/health-service/src/services/sync_service.py        &mdash; Stub OAuth callbacks
+shared/libraries/db/models/device.py                        &mdash; ORM models (11 tables)
+apps/mobile-app/lib/features/profile/data/models/device_connection.dart &mdash; Device enum</pre>
+
+<h3>1.2 Identified Gaps</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Gap</th><th>Impact</th></tr></thead>
+<tbody>
+<tr><td>Single source (Fitabase CSV)</td><td>Cannot onboard real users with live devices</td></tr>
+<tr><td>No API connectors</td><td>Fitbit/Garmin/Whoop cloud APIs unused</td></tr>
+<tr><td>No mobile push</td><td>HealthKit (iOS) and Health Connect (Android) data stranded on device</td></tr>
+<tr><td>Dual user identity</td><td><code>device.user_profile.user_id</code> (BIGINT) vs <code>public.users.id</code> (Firebase UID) &mdash; no bridge</td></tr>
+<tr><td>No canonical model</td><td>Fitbit-specific columns with no cross-device normalization</td></tr>
+<tr><td>No deduplication</td><td>Same user with Fitbit + Apple Watch would create duplicate metrics</td></tr>
+<tr><td>No partitioning</td><td>Minute-level/heartrate tables will reach billions of rows with no partition strategy</td></tr>
+<tr><td>Synchronous processing</td><td>CSV ingestion runs as <code>asyncio.create_task</code> on the web server &mdash; no dedicated worker</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>1.3 Target State</h3>
+<pre class="diagram">                    +-----------------------------------------------------+
+                    |              TARGET ARCHITECTURE                     |
+                    |                                                     |
+                    |  +---------+ +---------+ +---------+ +---------+   |
+  Pull from APIs --&gt;|  | Fitbit  | | Garmin  | |  Whoop  | | CSV     |   |
+                    |  |Connector| |Connector| |Connector| |Ingester |   |
+                    |  +----+----+ +----+----+ +----+----+ +----+----+   |
+                    |       |           |           |           |         |
+  Push from App ---&gt;|  +----+-----------+-----------+-----------+----+   |
+                    |  |           Transformation Layer                |   |
+  Webhooks --------&gt;|  |  (Device-specific -&gt; Canonical normalization)|   |
+                    |  +--------------------+---------------------------+  |
+                    |                       |                             |
+                    |                +------v------+                     |
+                    |                |  Pub/Sub     |                     |
+                    |                |  Queue       |                     |
+                    |                +------+-------+                     |
+                    |                       |                             |
+                    |                +------v------+                     |
+                    |                | Ingest       |                     |
+                    |                | Workers      |                     |
+                    |                +------+-------+                     |
+                    |                       |                             |
+                    |           +-----------+-----------+                 |
+                    |           v           v           v                 |
+                    |    +----------+ +----------+ +----------+          |
+                    |    | Raw Data | |Canonical | | Summary  |          |
+                    |    | Tables   | | Metric   | | Views    |          |
+                    |    |(existing)| |(new)     | |(mat.view)|          |
+                    |    +----------+ +----------+ +----------+          |
+                    +-----------------------------------------------------+</pre>
+
+<hr>
+
+<!-- ============================================================ -->
+<!-- SECTION 2: MULTI-DEVICE CAPABILITY MATRIX                     -->
+<!-- ============================================================ -->
+<h2 id="section-2">2. Multi-Device Capability Matrix</h2>
+
+<h3>2.1 API and Authentication</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Capability</th><th>Fitbit</th><th>Apple Watch</th><th>Garmin</th><th>Google Fit</th><th>Whoop</th></tr></thead>
+<tbody>
+<tr><td><strong>Server-side API</strong></td><td>Web API (REST)</td><td>None (on-device only)</td><td>Connect API (REST) + Health API (push)</td><td>None (deprecated)</td><td>API (REST)</td></tr>
+<tr><td><strong>Authentication</strong></td><td>OAuth 2.0 with PKCE</td><td>N/A (system permission)</td><td>OAuth 1.0a (Connect) or OAuth 2.0 (Health API)</td><td>Android permissions</td><td>OAuth 2.0</td></tr>
+<tr><td><strong>Data delivery</strong></td><td>Pull + Subscription API (webhooks)</td><td>Push from mobile app only</td><td>Pull + Health API push (webhooks)</td><td>Push from mobile app only</td><td>Pull + Webhooks</td></tr>
+<tr><td><strong>Rate limits</strong></td><td>150 req/hr per user</td><td>N/A</td><td>1 req/15 min per endpoint</td><td>N/A</td><td>100 req/min</td></tr>
+<tr><td><strong>Batch export</strong></td><td>Fitabase CSV, Fitbit data export</td><td>Apple Health XML export</td><td>Garmin Connect CSV export</td><td>Google Takeout</td><td>N/A</td></tr>
+<tr><td><strong>Timestamp format</strong></td><td>UTC</td><td>Device local timezone</td><td>UTC or local (configurable)</td><td>UTC</td><td>UTC</td></tr>
+<tr><td><strong>Webhook support</strong></td><td>Subscription API (notifications)</td><td>N/A</td><td>Health API (full data push)</td><td>N/A</td><td>Webhook events</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>2.2 Health Metrics Availability</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Metric</th><th>Fitbit</th><th>Apple Watch</th><th>Garmin</th><th>Google Fit</th><th>Whoop</th></tr></thead>
+<tbody>
+<tr><td><strong>Steps</strong></td><td>Daily/hourly/minute</td><td>Daily/hourly</td><td>Daily/hourly/minute</td><td>Daily/hourly</td><td>No</td></tr>
+<tr><td><strong>Heart Rate</strong></td><td>1-sec resolution</td><td>~5-sec variable</td><td>1-sec resolution</td><td>Aggregated</td><td>Continuous</td></tr>
+<tr><td><strong>HRV</strong></td><td>Daily RMSSD</td><td>Overnight SDNN</td><td>Multiple metrics</td><td>No</td><td>Continuous</td></tr>
+<tr><td><strong>Sleep Stages</strong></td><td>Light/Deep/REM/Wake</td><td>Core/Deep/REM/Awake</td><td>Light/Deep/REM/Awake</td><td>Light/Deep/REM</td><td>Light/SWS/REM/Wake/Disturbance</td></tr>
+<tr><td><strong>SpO2</strong></td><td>Daily</td><td>Overnight</td><td>Spot + overnight</td><td>No</td><td>Continuous</td></tr>
+<tr><td><strong>Calories</strong></td><td>Active + BMR</td><td>Active only</td><td>Active + BMR</td><td>Active only</td><td>Strain-based</td></tr>
+<tr><td><strong>Stress/Strain</strong></td><td>Stress Mgmt Score</td><td>No</td><td>Body Battery + Stress Level</td><td>No</td><td>Strain (0-21), Recovery (0-100%)</td></tr>
+<tr><td><strong>VO2 Max</strong></td><td>Cardio Fitness Score</td><td>Yes</td><td>Yes</td><td>No</td><td>No</td></tr>
+<tr><td><strong>Respiratory Rate</strong></td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td><td>Yes</td></tr>
+<tr><td><strong>Skin Temperature</strong></td><td>Relative variation</td><td>Wrist temp</td><td>Yes</td><td>No</td><td>Skin temp</td></tr>
+<tr><td><strong>Weight</strong></td><td>Via Aria scale</td><td>Manual/3rd party</td><td>Via Index scale</td><td>Manual</td><td>No</td></tr>
+<tr><td><strong>GPS/Distance</strong></td><td>Yes</td><td>Yes</td><td>Yes (high accuracy)</td><td>Yes</td><td>No</td></tr>
+<tr><td><strong>Active Minutes</strong></td><td>Very/Fairly/Lightly active</td><td>Exercise minutes</td><td>Intensity minutes</td><td>Move minutes</td><td>No</td></tr>
+<tr><td><strong>Body Composition</strong></td><td>Body fat % (Aria)</td><td>No</td><td>Body fat % (Index)</td><td>No</td><td>No</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>2.3 Sleep Stage Mapping (Cross-Device Normalization)</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Canonical Stage</th><th>Fitbit</th><th>Apple Watch</th><th>Garmin</th><th>Whoop</th><th>Fitabase CSV</th></tr></thead>
+<tbody>
+<tr><td><strong>light</strong></td><td>Light</td><td>Core</td><td>Light</td><td>Light</td><td>value=1 (asleep)</td></tr>
+<tr><td><strong>deep</strong></td><td>Deep</td><td>Deep</td><td>Deep</td><td>SWS</td><td>value=1 (asleep)</td></tr>
+<tr><td><strong>rem</strong></td><td>REM</td><td>REM</td><td>REM</td><td>REM</td><td>value=1 (asleep)</td></tr>
+<tr><td><strong>awake</strong></td><td>Wake</td><td>Awake</td><td>Awake</td><td>Wake + Disturbance</td><td>value=3 (awake)</td></tr>
+<tr><td><strong>restless</strong></td><td>N/A</td><td>N/A</td><td>N/A</td><td>N/A</td><td>value=2 (restless)</td></tr>
+</tbody>
+</table>
+</div>
+
+<blockquote><strong>Note:</strong> Fitabase CSV sleep data (values 1-3) does not distinguish between light/deep/REM. When migrating from CSV to canonical, all &ldquo;asleep&rdquo; records map to <code>light</code> with <code>confidence=50</code> to indicate the stage is estimated.</blockquote>
+
+<hr>
+
+<!-- ============================================================ -->
+<!-- SECTION 3: INGESTION PATTERN DESIGN                           -->
+<!-- ============================================================ -->
+<h2 id="section-3">3. Ingestion Pattern Design</h2>
+
+<h3>3.1 Four Ingestion Patterns</h3>
+<pre class="diagram">+----------------------------------------------------------------------+
+|                     INGESTION PATTERNS                               |
+|                                                                      |
+|  PATTERN 1: PULL-BASED (Server pulls from device cloud API)          |
+|  +-----------+   +-----------+   +-----------+                       |
+|  |  Fitbit   |   |  Garmin   |   |  Whoop    |                       |
+|  |  Web API  |   |  Connect  |   |   API     |                       |
+|  | OAuth 2.0 |   | OAuth 1.0a|   | OAuth 2.0 |                       |
+|  +-----+-----+   +-----+-----+   +-----+-----+                       |
+|        |               |               |                              |
+|        +---------------+---------------+                              |
+|                        v                                              |
+|  +--------------------------------------+                             |
+|  |  Sync Orchestrator (Cloud Scheduler) |                             |
+|  |  Every 15 min: check watermarks,     |                             |
+|  |  fetch incremental data              |                             |
+|  +--------------------------------------+                             |
+|                                                                      |
+|  PATTERN 2: PUSH-BASED (Mobile app pushes to server)                 |
+|  +-----------+   +---------------+                                   |
+|  | HealthKit |   |Health Connect |                                   |
+|  |  (iOS)    |   |  (Android)    |                                   |
+|  +-----+-----+   +------+--------+                                   |
+|        |                |                                             |
+|        +--------+-------+                                             |
+|                 v                                                     |
+|  +--------------------------------------+                             |
+|  |  Flutter App (Background Sync)       |                             |
+|  |  POST /device/mobile-push/{userId}   |                             |
+|  |  Batched every 15 min or on          |                             |
+|  |  app foreground                      |                             |
+|  +--------------------------------------+                             |
+|                                                                      |
+|  PATTERN 3: WEBHOOK-BASED (Device cloud pushes to our server)        |
+|  +-----------+   +-----------+   +-----------+                       |
+|  |  Fitbit   |   |  Garmin   |   |  Whoop    |                       |
+|  | Subscriber|   | Health API|   | Webhooks  |                       |
+|  |   API     |   |   Push    |   |           |                       |
+|  +-----+-----+   +-----+-----+   +-----+-----+                       |
+|        |               |               |                              |
+|        +---------------+---------------+                              |
+|                        v                                              |
+|  +--------------------------------------+                             |
+|  |  POST /webhooks/{provider}/notify    |                             |
+|  |  Signature verification + enqueue    |                             |
+|  +--------------------------------------+                             |
+|                                                                      |
+|  PATTERN 4: BATCH-BASED (CSV file upload -- current)                 |
+|  +-----------+                                                       |
+|  | Fitabase  |                                                       |
+|  | CSV Files |                                                       |
+|  +-----+-----+                                                       |
+|        v                                                              |
+|  +--------------------------------------+                             |
+|  |  POST /device/sync (existing)        |                             |
+|  |  Background CSV ingestion            |                             |
+|  +--------------------------------------+                             |
++----------------------------------------------------------------------+</pre>
+
+<h3>3.2 End-to-End Pipeline</h3>
+<pre class="diagram"> DATA SOURCES             QUEUE               WORKERS              STORAGE
+
+ +---------+
+ | Fitbit  |--+
+ |   API   |  |        +-----------+      +--------------+
+ +---------+  |        |           |      |              |     +----------+
+ | Garmin  |--+------&gt; |  Cloud    |-----&gt;| Ingest       |----&gt;|PostgreSQL|
+ |   API   |  |        |  Pub/Sub  |      | Worker Pool  |     | device.  |
+ +---------+  |        |  Topic:   |      |              |     |canonical_|
+ | Whoop   |--+        |  health-  |      | 1. Deserial. |     |metric    |
+ |   API   |  |        |  data-    |      | 2. Transform |     +----------+
+ +---------+  |        |  ingest   |      | 3. Validate  |
+ |HealthKit|--+        |           |      | 4. Dedup     |     +----------+
+ |  (iOS)  |  |        +-----+-----+      | 5. Conflict  |----&gt;| BigQuery |
+ +---------+  |              |             |    resolution |     | (archive)|
+ | Health  |--+        +-----v-----+      | 6. Batch     |     +----------+
+ | Connect |  |        |   DLQ     |      |    upsert    |
+ +---------+  |        | (failures)|      +--------------+
+ |Fitabase |--+        +-----------+
+ |  CSV    |
+ +---------+
+
+ +---------+           +-----------+      +--------------+
+ |Webhooks |----------&gt;|  Webhook  |-----&gt;|   Webhook    |
+ | (push)  |           |  Receiver |      |   Worker     |
+ +---------+           | Endpoints |      |(verify+queue)|
+                       +-----------+      +--------------+
+
+                       +-----------+      +--------------+
+                       |  Cloud    |-----&gt;|  Scheduled   |
+                       | Scheduler |      |  Sync Orch.  |
+                       | (cron)    |      |(Cloud Run Job)|
+                       +-----------+      +--------------+</pre>
+
+<h3>3.3 Pub/Sub Message Format</h3>
+<pre><span class="cm">// JSON message published to Pub/Sub topic</span>
+{
+    <span class="st">"message_type"</span>: <span class="st">"device_data_batch"</span>,
+    <span class="st">"provider"</span>: <span class="st">"fitbit"</span>,
+    <span class="st">"user_id"</span>: <span class="nu">1503960366</span>,
+    <span class="st">"app_user_id"</span>: <span class="st">"firebase-uid-abc123"</span>,
+    <span class="st">"data_type"</span>: <span class="st">"heart_rate"</span>,
+    <span class="st">"time_range"</span>: {
+        <span class="st">"start"</span>: <span class="st">"2026-02-12T00:00:00Z"</span>,
+        <span class="st">"end"</span>: <span class="st">"2026-02-12T23:59:59Z"</span>
+    },
+    <span class="st">"payload"</span>: { <span class="st">"...raw device data..."</span> },
+    <span class="st">"ingestion_job_id"</span>: <span class="nu">42</span>,
+    <span class="st">"retry_count"</span>: <span class="nu">0</span>,
+    <span class="st">"enqueued_at"</span>: <span class="st">"2026-02-12T10:30:00Z"</span>
+}</pre>
+
+<h3>3.4 Incremental Sync with Watermarks</h3>
+<p>Rather than re-pulling all historical data on every sync, each user+provider+metric_type combination maintains a <strong>watermark</strong> recording the last successfully synced timestamp.</p>
+
+<pre><span class="kw">class</span> <span class="fn">SyncOrchestrator</span>:
+    <span class="dc">&quot;&quot;&quot;Orchestrates incremental data sync for all active user-device pairs.&quot;&quot;&quot;</span>
+
+    <span class="kw">async def</span> <span class="fn">run_scheduled_sync</span>(<span class="nb">self</span>):
+        <span class="dc">&quot;&quot;&quot;Called by Cloud Scheduler every 15 minutes.
+
+        1. Query all active oauth_tokens
+        2. For each user+provider, read sync_watermark
+        3. Fetch data from watermark to now
+        4. Publish to Pub/Sub for async processing
+        5. Update watermark on success
+        &quot;&quot;&quot;</span>
+        active_tokens = <span class="kw">await</span> <span class="nb">self</span>._get_active_tokens()
+
+        <span class="kw">for</span> token <span class="kw">in</span> active_tokens:
+            watermarks = <span class="kw">await</span> <span class="nb">self</span>._get_watermarks(token.user_id, token.provider)
+            <span class="kw">for</span> metric_type, watermark <span class="kw">in</span> watermarks.items():
+                since = watermark.last_synced_at
+                until = datetime.utcnow()
+
+                <span class="kw">await</span> <span class="nb">self</span>._publish_fetch_request(
+                    provider=token.provider,
+                    user_id=token.user_id,
+                    metric_type=metric_type,
+                    since=since,
+                    until=until,
+                )
+
+    <span class="kw">async def</span> <span class="fn">_handle_token_refresh</span>(<span class="nb">self</span>, token):
+        <span class="dc">&quot;&quot;&quot;Refresh expired OAuth tokens before sync.
+
+        - Fitbit: POST /oauth2/token with refresh_token (OAuth 2.0)
+        - Garmin: OAuth 1.0a tokens don't expire
+        - Whoop: POST /oauth/token with refresh_token (OAuth 2.0)
+        &quot;&quot;&quot;</span>
+        connector = <span class="nb">self</span>._get_connector(token.provider)
+        new_tokens = <span class="kw">await</span> connector.refresh_token(
+            <span class="nb">self</span>._decrypt(token.refresh_token)
+        )
+        <span class="kw">await</span> <span class="nb">self</span>._store_encrypted_tokens(token.user_id, token.provider, new_tokens)</pre>
+
+<hr>
+
+<!-- ============================================================ -->
+<!-- SECTION 4: UNIFIED CANONICAL DATA MODEL                       -->
+<!-- ============================================================ -->
+<h2 id="section-4">4. Unified Canonical Data Model</h2>
+
+<h3>4.1 Three-Layer Data Architecture</h3>
+<pre class="diagram">+------------------+          +-------------------+          +------------------+
+|  RAW DATA LAYER  |   ETL    |  CANONICAL LAYER  |   AGG    |  SUMMARY LAYER   |
+| (device-specific)|--------&gt;| (unified metrics) |--------&gt;| (daily/hourly    |
+| Preserves all    |          | Common schema     |          |  aggregations)   |
+| original columns |          | Cross-device query|          | Materialized     |
+| 7 existing tables|          | Partitioned       |          | views            |
++------------------+          +-------------------+          +------------------+
+
+Existing tables                New table                      New materialized view
+(kept for backward             device.canonical_metric         device.daily_summary_mv
+ compatibility)</pre>
+
+<p><strong>Why three layers?</strong></p>
+<ol>
+<li><strong>Raw layer</strong> (existing fact tables): Preserves original device-specific columns. ML models may need Fitbit's specific intensity breakdowns or Garmin's Body Battery. Regulatory compliance may require original data retention.</li>
+<li><strong>Canonical layer</strong> (new): Unified schema enabling cross-device queries. The coaching service, mobile app, and dashboards query this layer. Partitioned for scale.</li>
+<li><strong>Summary layer</strong> (materialized views): Pre-aggregated daily/weekly summaries. Refreshed periodically. Serves dashboard and mobile app home screen.</li>
+</ol>
+
+<h3>4.2 Canonical Metric Table</h3>
+<pre><span class="cm">-- ================================================================</span>
+<span class="cm">-- CANONICAL METRIC TABLE</span>
+<span class="cm">-- The unified cross-device metric store. All consumers (coaching,</span>
+<span class="cm">-- ML prediction, mobile API, dashboards) read from this table.</span>
+<span class="cm">-- ================================================================</span>
+
+<span class="kw">CREATE TABLE</span> device.canonical_metric (
+    id                <span class="nb">BIGSERIAL</span> <span class="kw">PRIMARY KEY</span>,
+    user_id           <span class="nb">BIGINT</span> <span class="kw">NOT NULL REFERENCES</span> device.user_profile(user_id),
+    app_user_id       <span class="nb">VARCHAR</span>(<span class="nu">128</span>),
+    metric_type       <span class="nb">VARCHAR</span>(<span class="nu">50</span>) <span class="kw">NOT NULL</span>,
+    value             <span class="nb">DOUBLE PRECISION</span> <span class="kw">NOT NULL</span>,
+    unit              <span class="nb">VARCHAR</span>(<span class="nu">30</span>) <span class="kw">NOT NULL</span>,
+    recorded_at       <span class="nb">TIMESTAMPTZ</span> <span class="kw">NOT NULL</span>,
+    source_provider   <span class="nb">VARCHAR</span>(<span class="nu">30</span>) <span class="kw">NOT NULL</span>,
+    source_device_id  <span class="nb">VARCHAR</span>(<span class="nu">128</span>),
+    confidence        <span class="nb">SMALLINT</span> <span class="kw">DEFAULT</span> <span class="nu">100</span>,
+    is_primary        <span class="nb">BOOLEAN</span> <span class="kw">DEFAULT</span> <span class="nu">TRUE</span>,
+    raw_metadata      <span class="nb">JSONB</span> <span class="kw">DEFAULT</span> <span class="st">'{}'</span>,
+    ingestion_job_id  <span class="nb">INTEGER</span>,
+    created_at        <span class="nb">TIMESTAMPTZ</span> <span class="kw">DEFAULT</span> <span class="fn">NOW</span>()
+) <span class="kw">PARTITION BY RANGE</span> (recorded_at);
+
+<span class="cm">-- Monthly partitions (auto-created by scheduled function)</span>
+<span class="kw">CREATE TABLE</span> device.canonical_metric_2026_01 <span class="kw">PARTITION OF</span> device.canonical_metric
+    <span class="kw">FOR VALUES FROM</span> (<span class="st">'2026-01-01'</span>) <span class="kw">TO</span> (<span class="st">'2026-02-01'</span>);
+<span class="kw">CREATE TABLE</span> device.canonical_metric_2026_02 <span class="kw">PARTITION OF</span> device.canonical_metric
+    <span class="kw">FOR VALUES FROM</span> (<span class="st">'2026-02-01'</span>) <span class="kw">TO</span> (<span class="st">'2026-03-01'</span>);
+<span class="cm">-- ... (auto-generated monthly by partition management function)</span>
+
+<span class="cm">-- Performance indexes</span>
+<span class="kw">CREATE INDEX</span> idx_canonical_user_type_time
+    <span class="kw">ON</span> device.canonical_metric (user_id, metric_type, recorded_at <span class="kw">DESC</span>);
+<span class="kw">CREATE INDEX</span> idx_canonical_app_user
+    <span class="kw">ON</span> device.canonical_metric (app_user_id, metric_type, recorded_at <span class="kw">DESC</span>)
+    <span class="kw">WHERE</span> app_user_id <span class="kw">IS NOT NULL</span>;
+<span class="kw">CREATE INDEX</span> idx_canonical_provider
+    <span class="kw">ON</span> device.canonical_metric (source_provider, recorded_at <span class="kw">DESC</span>);
+
+<span class="cm">-- Deduplication constraint</span>
+<span class="kw">CREATE UNIQUE INDEX</span> uq_canonical_dedup
+    <span class="kw">ON</span> device.canonical_metric (user_id, metric_type, recorded_at, source_provider);</pre>
+
+<p><strong>Metric types and units:</strong></p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>metric_type</th><th>unit</th><th>Description</th><th>Sources</th></tr></thead>
+<tbody>
+<tr><td><code>heart_rate</code></td><td>bpm</td><td>Instantaneous heart rate</td><td>All devices</td></tr>
+<tr><td><code>resting_heart_rate</code></td><td>bpm</td><td>Resting HR (daily)</td><td>All devices</td></tr>
+<tr><td><code>steps</code></td><td>steps</td><td>Step count</td><td>Fitbit, Apple Watch, Garmin, Google Fit</td></tr>
+<tr><td><code>distance_km</code></td><td>km</td><td>Distance traveled</td><td>Fitbit, Apple Watch, Garmin, Google Fit</td></tr>
+<tr><td><code>calories_active</code></td><td>kcal</td><td>Active calories burned</td><td>All devices</td></tr>
+<tr><td><code>calories_total</code></td><td>kcal</td><td>Total calories (active + BMR)</td><td>Fitbit, Garmin</td></tr>
+<tr><td><code>active_minutes</code></td><td>minutes</td><td>Time spent in active zones</td><td>All devices</td></tr>
+<tr><td><code>sleep_duration_min</code></td><td>minutes</td><td>Total sleep time</td><td>All devices</td></tr>
+<tr><td><code>sleep_stage</code></td><td>enum</td><td>Sleep stage classification</td><td>All devices</td></tr>
+<tr><td><code>weight_kg</code></td><td>kg</td><td>Body weight</td><td>Fitbit (Aria), Garmin (Index), manual</td></tr>
+<tr><td><code>body_fat_pct</code></td><td>%</td><td>Body fat percentage</td><td>Fitbit (Aria), Garmin (Index)</td></tr>
+<tr><td><code>bmi</code></td><td>kg/m2</td><td>Body mass index</td><td>Calculated</td></tr>
+<tr><td><code>hrv_rmssd</code></td><td>ms</td><td>Heart rate variability (RMSSD)</td><td>Fitbit, Apple Watch, Garmin, Whoop</td></tr>
+<tr><td><code>hrv_sdnn</code></td><td>ms</td><td>Heart rate variability (SDNN)</td><td>Apple Watch</td></tr>
+<tr><td><code>spo2</code></td><td>%</td><td>Blood oxygen saturation</td><td>Fitbit, Apple Watch, Garmin, Whoop</td></tr>
+<tr><td><code>respiratory_rate</code></td><td>breaths/min</td><td>Breathing rate</td><td>Fitbit, Apple Watch, Garmin, Whoop</td></tr>
+<tr><td><code>vo2_max</code></td><td>mL/kg/min</td><td>Cardiorespiratory fitness</td><td>Fitbit, Apple Watch, Garmin</td></tr>
+<tr><td><code>skin_temp_delta</code></td><td>celsius</td><td>Skin temperature variation</td><td>Fitbit, Garmin, Whoop</td></tr>
+<tr><td><code>stress_score</code></td><td>score(0-100)</td><td>Stress level</td><td>Fitbit, Garmin</td></tr>
+<tr><td><code>strain</code></td><td>score(0-21)</td><td>Cardiovascular strain</td><td>Whoop only</td></tr>
+<tr><td><code>recovery_score</code></td><td>score(0-100)</td><td>Recovery readiness</td><td>Whoop only</td></tr>
+<tr><td><code>body_battery</code></td><td>score(0-100)</td><td>Energy level</td><td>Garmin only</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>4.3 User Identity Bridge</h3>
+<pre><span class="cm">-- ================================================================</span>
+<span class="cm">-- USER IDENTITY MAP</span>
+<span class="cm">-- Bridges device.user_profile (integer user_id) with</span>
+<span class="cm">-- public.users (Firebase UID string). Required because the device</span>
+<span class="cm">-- schema was designed with Fitabase integer IDs while the rest of</span>
+<span class="cm">-- the platform uses Firebase Auth UIDs.</span>
+<span class="cm">-- ================================================================</span>
+
+<span class="kw">CREATE TABLE</span> device.user_identity_map (
+    id              <span class="nb">SERIAL</span> <span class="kw">PRIMARY KEY</span>,
+    device_user_id  <span class="nb">BIGINT</span> <span class="kw">NOT NULL REFERENCES</span> device.user_profile(user_id),
+    app_user_id     <span class="nb">VARCHAR</span>(<span class="nu">128</span>) <span class="kw">NOT NULL</span>,
+    linked_at       <span class="nb">TIMESTAMPTZ</span> <span class="kw">DEFAULT</span> <span class="fn">NOW</span>(),
+    is_active       <span class="nb">BOOLEAN</span> <span class="kw">DEFAULT</span> <span class="nu">TRUE</span>,
+    <span class="kw">UNIQUE</span>(device_user_id, app_user_id)
+);
+
+<span class="kw">CREATE INDEX</span> idx_identity_app_user <span class="kw">ON</span> device.user_identity_map(app_user_id);
+<span class="kw">CREATE INDEX</span> idx_identity_device_user <span class="kw">ON</span> device.user_identity_map(device_user_id);</pre>
+
+<h3>4.4 OAuth Token Vault</h3>
+<pre><span class="cm">-- ================================================================</span>
+<span class="cm">-- OAUTH TOKEN VAULT</span>
+<span class="cm">-- Encrypted storage for device API access/refresh tokens.</span>
+<span class="cm">-- Tokens are AES-256-GCM encrypted using Cloud KMS.</span>
+<span class="cm">-- ================================================================</span>
+
+<span class="kw">CREATE TABLE</span> device.oauth_token (
+    id                <span class="nb">SERIAL</span> <span class="kw">PRIMARY KEY</span>,
+    user_id           <span class="nb">BIGINT</span> <span class="kw">NOT NULL REFERENCES</span> device.user_profile(user_id),
+    app_user_id       <span class="nb">VARCHAR</span>(<span class="nu">128</span>) <span class="kw">NOT NULL</span>,
+    provider          <span class="nb">VARCHAR</span>(<span class="nu">30</span>) <span class="kw">NOT NULL</span>,
+    access_token      <span class="nb">BYTEA</span> <span class="kw">NOT NULL</span>,
+    refresh_token     <span class="nb">BYTEA</span>,
+    token_expiry      <span class="nb">TIMESTAMPTZ</span>,
+    scopes            <span class="nb">TEXT</span>[],
+    provider_user_id  <span class="nb">VARCHAR</span>(<span class="nu">255</span>),
+    last_refresh_at   <span class="nb">TIMESTAMPTZ</span>,
+    last_sync_at      <span class="nb">TIMESTAMPTZ</span>,
+    sync_cursor       <span class="nb">JSONB</span> <span class="kw">DEFAULT</span> <span class="st">'{}'</span>,
+    is_active         <span class="nb">BOOLEAN</span> <span class="kw">DEFAULT</span> <span class="nu">TRUE</span>,
+    created_at        <span class="nb">TIMESTAMPTZ</span> <span class="kw">DEFAULT</span> <span class="fn">NOW</span>(),
+    updated_at        <span class="nb">TIMESTAMPTZ</span> <span class="kw">DEFAULT</span> <span class="fn">NOW</span>(),
+    <span class="kw">UNIQUE</span>(user_id, provider)
+);
+
+<span class="kw">CREATE INDEX</span> idx_oauth_active <span class="kw">ON</span> device.oauth_token(provider, is_active)
+    <span class="kw">WHERE</span> is_active = <span class="nu">TRUE</span>;
+<span class="kw">CREATE INDEX</span> idx_oauth_expiry <span class="kw">ON</span> device.oauth_token(token_expiry)
+    <span class="kw">WHERE</span> is_active = <span class="nu">TRUE</span>;</pre>
+
+<h3>4.5 Sync Watermark</h3>
+<pre><span class="cm">-- ================================================================</span>
+<span class="cm">-- SYNC WATERMARK</span>
+<span class="cm">-- Tracks incremental sync position per user per provider per metric.</span>
+<span class="cm">-- Avoids re-pulling all historical data on every sync cycle.</span>
+<span class="cm">-- ================================================================</span>
+
+<span class="kw">CREATE TABLE</span> device.sync_watermark (
+    id              <span class="nb">SERIAL</span> <span class="kw">PRIMARY KEY</span>,
+    user_id         <span class="nb">BIGINT</span> <span class="kw">NOT NULL REFERENCES</span> device.user_profile(user_id),
+    provider        <span class="nb">VARCHAR</span>(<span class="nu">30</span>) <span class="kw">NOT NULL</span>,
+    metric_type     <span class="nb">VARCHAR</span>(<span class="nu">50</span>) <span class="kw">NOT NULL</span>,
+    last_synced_at  <span class="nb">TIMESTAMPTZ</span> <span class="kw">NOT NULL</span>,
+    cursor_value    <span class="nb">TEXT</span>,
+    updated_at      <span class="nb">TIMESTAMPTZ</span> <span class="kw">DEFAULT</span> <span class="fn">NOW</span>(),
+    <span class="kw">UNIQUE</span>(user_id, provider, metric_type)
+);</pre>
+
+<h3>4.6 Device-Specific Extension Tables</h3>
+<p>For metrics that have no cross-device equivalent, device-specific tables preserve the full fidelity:</p>
+
+<pre><span class="cm">-- ================================================================</span>
+<span class="cm">-- WHOOP RECOVERY (device-specific metrics)</span>
+<span class="cm">-- ================================================================</span>
+
+<span class="kw">CREATE TABLE</span> device.whoop_recovery (
+    id              <span class="nb">BIGSERIAL</span> <span class="kw">PRIMARY KEY</span>,
+    user_id         <span class="nb">BIGINT</span> <span class="kw">NOT NULL REFERENCES</span> device.user_profile(user_id),
+    recorded_at     <span class="nb">TIMESTAMPTZ</span> <span class="kw">NOT NULL</span>,
+    recovery_score  <span class="nb">SMALLINT</span> <span class="kw">NOT NULL CHECK</span> (recovery_score <span class="kw">BETWEEN</span> <span class="nu">0</span> <span class="kw">AND</span> <span class="nu">100</span>),
+    resting_hr      <span class="nb">SMALLINT</span>,
+    hrv_rmssd       <span class="nb">DOUBLE PRECISION</span>,
+    spo2_pct        <span class="nb">DOUBLE PRECISION</span>,
+    skin_temp_delta <span class="nb">DOUBLE PRECISION</span>,
+    strain_day      <span class="nb">DOUBLE PRECISION</span> <span class="kw">CHECK</span> (strain_day <span class="kw">BETWEEN</span> <span class="nu">0</span> <span class="kw">AND</span> <span class="nu">21</span>),
+    raw_payload     <span class="nb">JSONB</span> <span class="kw">DEFAULT</span> <span class="st">'{}'</span>,
+    created_at      <span class="nb">TIMESTAMPTZ</span> <span class="kw">DEFAULT</span> <span class="fn">NOW</span>(),
+    <span class="kw">UNIQUE</span>(user_id, recorded_at)
+);
+
+<span class="cm">-- ================================================================</span>
+<span class="cm">-- GARMIN BODY BATTERY (device-specific metrics)</span>
+<span class="cm">-- ================================================================</span>
+
+<span class="kw">CREATE TABLE</span> device.garmin_body_battery (
+    id              <span class="nb">BIGSERIAL</span> <span class="kw">PRIMARY KEY</span>,
+    user_id         <span class="nb">BIGINT</span> <span class="kw">NOT NULL REFERENCES</span> device.user_profile(user_id),
+    recorded_at     <span class="nb">TIMESTAMPTZ</span> <span class="kw">NOT NULL</span>,
+    battery_level   <span class="nb">SMALLINT</span> <span class="kw">NOT NULL CHECK</span> (battery_level <span class="kw">BETWEEN</span> <span class="nu">0</span> <span class="kw">AND</span> <span class="nu">100</span>),
+    stress_level    <span class="nb">SMALLINT</span> <span class="kw">CHECK</span> (stress_level <span class="kw">BETWEEN</span> <span class="nu">0</span> <span class="kw">AND</span> <span class="nu">100</span>),
+    raw_payload     <span class="nb">JSONB</span> <span class="kw">DEFAULT</span> <span class="st">'{}'</span>,
+    created_at      <span class="nb">TIMESTAMPTZ</span> <span class="kw">DEFAULT</span> <span class="fn">NOW</span>(),
+    <span class="kw">UNIQUE</span>(user_id, recorded_at)
+);
+
+<span class="cm">-- ================================================================</span>
+<span class="cm">-- SLEEP STAGE DETAIL (cross-device, higher fidelity than canonical)</span>
+<span class="cm">-- ================================================================</span>
+
+<span class="kw">CREATE TABLE</span> device.sleep_stage_detail (
+    id                <span class="nb">BIGSERIAL</span> <span class="kw">PRIMARY KEY</span>,
+    user_id           <span class="nb">BIGINT</span> <span class="kw">NOT NULL REFERENCES</span> device.user_profile(user_id),
+    sleep_session_id  <span class="nb">VARCHAR</span>(<span class="nu">128</span>),
+    recorded_at       <span class="nb">TIMESTAMPTZ</span> <span class="kw">NOT NULL</span>,
+    stage             <span class="nb">VARCHAR</span>(<span class="nu">20</span>) <span class="kw">NOT NULL</span>,
+    duration_seconds  <span class="nb">INTEGER</span> <span class="kw">NOT NULL</span>,
+    source_provider   <span class="nb">VARCHAR</span>(<span class="nu">30</span>) <span class="kw">NOT NULL</span>,
+    source_stage      <span class="nb">VARCHAR</span>(<span class="nu">50</span>),
+    raw_metadata      <span class="nb">JSONB</span> <span class="kw">DEFAULT</span> <span class="st">'{}'</span>,
+    created_at        <span class="nb">TIMESTAMPTZ</span> <span class="kw">DEFAULT</span> <span class="fn">NOW</span>()
+) <span class="kw">PARTITION BY RANGE</span> (recorded_at);</pre>
+
+<h3>4.7 Daily Summary Materialized View</h3>
+<pre><span class="cm">-- ================================================================</span>
+<span class="cm">-- DAILY SUMMARY (refreshed every 15 minutes)</span>
+<span class="cm">-- Pre-aggregated view for dashboard and mobile app home screen.</span>
+<span class="cm">-- ================================================================</span>
+
+<span class="kw">CREATE MATERIALIZED VIEW</span> device.daily_summary_mv <span class="kw">AS</span>
+<span class="kw">SELECT</span>
+    user_id,
+    app_user_id,
+    <span class="fn">DATE</span>(recorded_at) <span class="kw">AS</span> summary_date,
+    <span class="cm">-- Steps</span>
+    <span class="fn">MAX</span>(<span class="kw">CASE WHEN</span> metric_type = <span class="st">'steps'</span> <span class="kw">THEN</span> value <span class="kw">END</span>) <span class="kw">AS</span> total_steps,
+    <span class="cm">-- Calories</span>
+    <span class="fn">MAX</span>(<span class="kw">CASE WHEN</span> metric_type = <span class="st">'calories_total'</span> <span class="kw">THEN</span> value <span class="kw">END</span>) <span class="kw">AS</span> total_calories,
+    <span class="fn">MAX</span>(<span class="kw">CASE WHEN</span> metric_type = <span class="st">'calories_active'</span> <span class="kw">THEN</span> value <span class="kw">END</span>) <span class="kw">AS</span> active_calories,
+    <span class="cm">-- Heart Rate</span>
+    <span class="fn">AVG</span>(<span class="kw">CASE WHEN</span> metric_type = <span class="st">'heart_rate'</span> <span class="kw">THEN</span> value <span class="kw">END</span>)::<span class="nb">NUMERIC</span>(<span class="nu">5</span>,<span class="nu">1</span>) <span class="kw">AS</span> avg_heart_rate,
+    <span class="fn">MIN</span>(<span class="kw">CASE WHEN</span> metric_type = <span class="st">'heart_rate'</span> <span class="kw">THEN</span> value <span class="kw">END</span>) <span class="kw">AS</span> min_heart_rate,
+    <span class="fn">MAX</span>(<span class="kw">CASE WHEN</span> metric_type = <span class="st">'heart_rate'</span> <span class="kw">THEN</span> value <span class="kw">END</span>) <span class="kw">AS</span> max_heart_rate,
+    <span class="cm">-- Resting HR</span>
+    <span class="fn">MIN</span>(<span class="kw">CASE WHEN</span> metric_type = <span class="st">'resting_heart_rate'</span> <span class="kw">THEN</span> value <span class="kw">END</span>) <span class="kw">AS</span> resting_heart_rate,
+    <span class="cm">-- Sleep</span>
+    <span class="fn">SUM</span>(<span class="kw">CASE WHEN</span> metric_type = <span class="st">'sleep_duration_min'</span> <span class="kw">THEN</span> value <span class="kw">END</span>) <span class="kw">AS</span> sleep_minutes,
+    <span class="cm">-- Distance</span>
+    <span class="fn">MAX</span>(<span class="kw">CASE WHEN</span> metric_type = <span class="st">'distance_km'</span> <span class="kw">THEN</span> value <span class="kw">END</span>) <span class="kw">AS</span> distance_km,
+    <span class="cm">-- Active Minutes</span>
+    <span class="fn">MAX</span>(<span class="kw">CASE WHEN</span> metric_type = <span class="st">'active_minutes'</span> <span class="kw">THEN</span> value <span class="kw">END</span>) <span class="kw">AS</span> active_minutes,
+    <span class="cm">-- Weight (latest reading of the day)</span>
+    (<span class="fn">ARRAY_AGG</span>(value <span class="kw">ORDER BY</span> recorded_at <span class="kw">DESC</span>)
+        <span class="kw">FILTER</span> (<span class="kw">WHERE</span> metric_type = <span class="st">'weight_kg'</span>))[<span class="nu">1</span>] <span class="kw">AS</span> weight_kg,
+    <span class="cm">-- HRV</span>
+    <span class="fn">AVG</span>(<span class="kw">CASE WHEN</span> metric_type = <span class="st">'hrv_rmssd'</span> <span class="kw">THEN</span> value <span class="kw">END</span>)::<span class="nb">NUMERIC</span>(<span class="nu">5</span>,<span class="nu">1</span>) <span class="kw">AS</span> avg_hrv_rmssd,
+    <span class="cm">-- SpO2</span>
+    <span class="fn">AVG</span>(<span class="kw">CASE WHEN</span> metric_type = <span class="st">'spo2'</span> <span class="kw">THEN</span> value <span class="kw">END</span>)::<span class="nb">NUMERIC</span>(<span class="nu">4</span>,<span class="nu">1</span>) <span class="kw">AS</span> avg_spo2,
+    <span class="cm">-- Data completeness</span>
+    <span class="fn">ARRAY_AGG</span>(<span class="kw">DISTINCT</span> source_provider) <span class="kw">AS</span> data_sources,
+    <span class="fn">COUNT</span>(*) <span class="kw">AS</span> total_data_points
+<span class="kw">FROM</span> device.canonical_metric
+<span class="kw">WHERE</span> is_primary = <span class="nu">TRUE</span>
+<span class="kw">GROUP BY</span> user_id, app_user_id, <span class="fn">DATE</span>(recorded_at);
+
+<span class="kw">CREATE UNIQUE INDEX</span> idx_daily_summary_mv
+    <span class="kw">ON</span> device.daily_summary_mv (user_id, summary_date);
+<span class="kw">CREATE INDEX</span> idx_daily_summary_mv_app_user
+    <span class="kw">ON</span> device.daily_summary_mv (app_user_id, summary_date <span class="kw">DESC</span>)
+    <span class="kw">WHERE</span> app_user_id <span class="kw">IS NOT NULL</span>;
+
+<span class="cm">-- Refresh command (called by Cloud Scheduler every 15 min):</span>
+<span class="cm">-- REFRESH MATERIALIZED VIEW CONCURRENTLY device.daily_summary_mv;</span></pre>
+
+<hr>
+
+<!-- ============================================================ -->
+<!-- SECTION 5: DATA TRANSFORMATION LAYER                          -->
+<!-- ============================================================ -->
+<h2 id="section-5">5. Data Transformation Layer</h2>
+
+<h3>5.1 Transformer Pattern</h3>
+<pre><span class="cm"># services/health-service/src/transformers/base.py</span>
+
+<span class="kw">from</span> abc <span class="kw">import</span> ABC, abstractmethod
+<span class="kw">from</span> dataclasses <span class="kw">import</span> dataclass, field
+<span class="kw">from</span> datetime <span class="kw">import</span> datetime
+<span class="kw">from</span> decimal <span class="kw">import</span> Decimal
+<span class="kw">from</span> typing <span class="kw">import</span> Optional
+
+<span class="op">@dataclass</span>
+<span class="kw">class</span> <span class="fn">CanonicalMetric</span>:
+    <span class="dc">&quot;&quot;&quot;Universal metric format all device transformers produce.&quot;&quot;&quot;</span>
+    user_id: <span class="nb">int</span>
+    app_user_id: Optional[<span class="nb">str</span>]
+    metric_type: <span class="nb">str</span>
+    value: <span class="nb">float</span>
+    unit: <span class="nb">str</span>
+    recorded_at: datetime         <span class="cm"># Always UTC</span>
+    source_provider: <span class="nb">str</span>
+    source_device_id: Optional[<span class="nb">str</span>] = <span class="nu">None</span>
+    confidence: <span class="nb">int</span> = <span class="nu">100</span>         <span class="cm"># 0-100 quality/certainty score</span>
+    is_primary: <span class="nb">bool</span> = <span class="nu">True</span>
+    raw_metadata: <span class="nb">dict</span> = field(default_factory=<span class="nb">dict</span>)
+
+
+<span class="kw">class</span> <span class="fn">BaseDeviceTransformer</span>(ABC):
+    <span class="dc">&quot;&quot;&quot;Abstract base class for device-to-canonical transformation.&quot;&quot;&quot;</span>
+
+    <span class="op">@property</span>
+    <span class="op">@abstractmethod</span>
+    <span class="kw">def</span> <span class="fn">provider_name</span>(<span class="nb">self</span>) -&gt; <span class="nb">str</span>: ...
+
+    <span class="op">@abstractmethod</span>
+    <span class="kw">def</span> <span class="fn">transform_activity</span>(<span class="nb">self</span>, raw_data: <span class="nb">dict</span>) -&gt; <span class="nb">list</span>[CanonicalMetric]: ...
+
+    <span class="op">@abstractmethod</span>
+    <span class="kw">def</span> <span class="fn">transform_sleep</span>(<span class="nb">self</span>, raw_data: <span class="nb">dict</span>) -&gt; <span class="nb">list</span>[CanonicalMetric]: ...
+
+    <span class="op">@abstractmethod</span>
+    <span class="kw">def</span> <span class="fn">transform_heart_rate</span>(<span class="nb">self</span>, raw_data: <span class="nb">dict</span>) -&gt; <span class="nb">list</span>[CanonicalMetric]: ...
+
+    <span class="op">@abstractmethod</span>
+    <span class="kw">def</span> <span class="fn">transform_weight</span>(<span class="nb">self</span>, raw_data: <span class="nb">dict</span>) -&gt; <span class="nb">list</span>[CanonicalMetric]: ...
+
+    <span class="kw">def</span> <span class="fn">_to_utc</span>(<span class="nb">self</span>, ts: datetime, tz_offset: Optional[<span class="nb">str</span>] = <span class="nu">None</span>) -&gt; datetime:
+        <span class="dc">&quot;&quot;&quot;Convert any timestamp to UTC.&quot;&quot;&quot;</span>
+        <span class="kw">from</span> zoneinfo <span class="kw">import</span> ZoneInfo
+        <span class="kw">from</span> datetime <span class="kw">import</span> timezone
+
+        <span class="kw">if</span> ts.tzinfo <span class="kw">is not</span> <span class="nu">None</span>:
+            <span class="kw">return</span> ts.astimezone(timezone.utc)
+        <span class="kw">if</span> tz_offset:
+            local_tz = ZoneInfo(tz_offset)
+            <span class="kw">return</span> ts.replace(tzinfo=local_tz).astimezone(timezone.utc)
+        <span class="kw">return</span> ts.replace(tzinfo=timezone.utc)
+
+    <span class="kw">def</span> <span class="fn">_convert_units</span>(<span class="nb">self</span>, value: <span class="nb">float</span>, from_unit: <span class="nb">str</span>, to_unit: <span class="nb">str</span>) -&gt; <span class="nb">float</span>:
+        <span class="dc">&quot;&quot;&quot;Convert between measurement units.&quot;&quot;&quot;</span>
+        CONVERSIONS = {
+            (<span class="st">"lbs"</span>, <span class="st">"kg"</span>):        <span class="kw">lambda</span> v: v * <span class="nu">0.453592</span>,
+            (<span class="st">"kg"</span>, <span class="st">"lbs"</span>):        <span class="kw">lambda</span> v: v / <span class="nu">0.453592</span>,
+            (<span class="st">"miles"</span>, <span class="st">"km"</span>):      <span class="kw">lambda</span> v: v * <span class="nu">1.60934</span>,
+            (<span class="st">"km"</span>, <span class="st">"miles"</span>):      <span class="kw">lambda</span> v: v / <span class="nu">1.60934</span>,
+            (<span class="st">"fahrenheit"</span>, <span class="st">"celsius"</span>): <span class="kw">lambda</span> v: (v - <span class="nu">32</span>) * <span class="nu">5</span> / <span class="nu">9</span>,
+            (<span class="st">"celsius"</span>, <span class="st">"fahrenheit"</span>): <span class="kw">lambda</span> v: v * <span class="nu">9</span> / <span class="nu">5</span> + <span class="nu">32</span>,
+            (<span class="st">"yards"</span>, <span class="st">"meters"</span>):  <span class="kw">lambda</span> v: v * <span class="nu">0.9144</span>,
+            (<span class="st">"feet"</span>, <span class="st">"meters"</span>):   <span class="kw">lambda</span> v: v * <span class="nu">0.3048</span>,
+        }
+        converter = CONVERSIONS.get((from_unit, to_unit))
+        <span class="kw">return</span> converter(value) <span class="kw">if</span> converter <span class="kw">else</span> value</pre>
+
+<h3>5.2 Fitbit Transformer Example</h3>
+<pre><span class="cm"># services/health-service/src/transformers/fitbit_transformer.py</span>
+
+<span class="kw">class</span> <span class="fn">FitbitTransformer</span>(BaseDeviceTransformer):
+    provider_name = <span class="st">"fitbit"</span>
+
+    <span class="kw">def</span> <span class="fn">transform_heart_rate</span>(<span class="nb">self</span>, raw_data: <span class="nb">dict</span>) -&gt; <span class="nb">list</span>[CanonicalMetric]:
+        <span class="dc">&quot;&quot;&quot;Transform Fitbit heart rate intraday data.
+
+        Fitbit API returns:
+        {
+            "activities-heart-intraday": {
+                "dataset": [
+                    {"time": "00:00:00", "value": 68},
+                    {"time": "00:00:05", "value": 69},
+                    ...
+                ],
+                "datasetInterval": 1,
+                "datasetType": "second"
+            }
+        }
+        &quot;&quot;&quot;</span>
+        metrics = []
+        date_str = raw_data.get(<span class="st">"date"</span>)  <span class="cm"># YYYY-MM-DD</span>
+        dataset = raw_data.get(<span class="st">"activities-heart-intraday"</span>, {}).get(<span class="st">"dataset"</span>, [])
+
+        <span class="kw">for</span> point <span class="kw">in</span> dataset:
+            time_str = point[<span class="st">"time"</span>]
+            recorded_at = datetime.strptime(
+                <span class="st">f"{date_str} {time_str}"</span>, <span class="st">"%Y-%m-%d %H:%M:%S"</span>
+            ).replace(tzinfo=timezone.utc)  <span class="cm"># Fitbit API returns UTC</span>
+
+            metrics.append(CanonicalMetric(
+                user_id=raw_data[<span class="st">"user_id"</span>],
+                app_user_id=raw_data.get(<span class="st">"app_user_id"</span>),
+                metric_type=<span class="st">"heart_rate"</span>,
+                value=<span class="nb">float</span>(point[<span class="st">"value"</span>]),
+                unit=<span class="st">"bpm"</span>,
+                recorded_at=recorded_at,
+                source_provider=<span class="st">"fitbit"</span>,
+                raw_metadata={<span class="st">"dataset_type"</span>: <span class="st">"intraday_1sec"</span>},
+            ))
+
+        <span class="kw">return</span> metrics
+
+    <span class="kw">def</span> <span class="fn">transform_activity</span>(<span class="nb">self</span>, raw_data: <span class="nb">dict</span>) -&gt; <span class="nb">list</span>[CanonicalMetric]:
+        <span class="dc">&quot;&quot;&quot;Transform Fitbit daily activity summary.&quot;&quot;&quot;</span>
+        metrics = []
+        summary = raw_data.get(<span class="st">"summary"</span>, {})
+        date = raw_data.get(<span class="st">"date"</span>)
+        recorded_at = datetime.strptime(date, <span class="st">"%Y-%m-%d"</span>).replace(
+            hour=<span class="nu">23</span>, minute=<span class="nu">59</span>, second=<span class="nu">59</span>, tzinfo=timezone.utc
+        )
+
+        <span class="cm"># Steps</span>
+        <span class="kw">if</span> <span class="st">"steps"</span> <span class="kw">in</span> summary:
+            metrics.append(CanonicalMetric(
+                user_id=raw_data[<span class="st">"user_id"</span>],
+                app_user_id=raw_data.get(<span class="st">"app_user_id"</span>),
+                metric_type=<span class="st">"steps"</span>,
+                value=<span class="nb">float</span>(summary[<span class="st">"steps"</span>]),
+                unit=<span class="st">"steps"</span>,
+                recorded_at=recorded_at,
+                source_provider=<span class="st">"fitbit"</span>,
+            ))
+
+        <span class="cm"># Calories</span>
+        <span class="kw">if</span> <span class="st">"activityCalories"</span> <span class="kw">in</span> summary:
+            metrics.append(CanonicalMetric(
+                user_id=raw_data[<span class="st">"user_id"</span>],
+                app_user_id=raw_data.get(<span class="st">"app_user_id"</span>),
+                metric_type=<span class="st">"calories_active"</span>,
+                value=<span class="nb">float</span>(summary[<span class="st">"activityCalories"</span>]),
+                unit=<span class="st">"kcal"</span>,
+                recorded_at=recorded_at,
+                source_provider=<span class="st">"fitbit"</span>,
+            ))
+
+        <span class="kw">if</span> <span class="st">"caloriesOut"</span> <span class="kw">in</span> summary:
+            metrics.append(CanonicalMetric(
+                user_id=raw_data[<span class="st">"user_id"</span>],
+                app_user_id=raw_data.get(<span class="st">"app_user_id"</span>),
+                metric_type=<span class="st">"calories_total"</span>,
+                value=<span class="nb">float</span>(summary[<span class="st">"caloriesOut"</span>]),
+                unit=<span class="st">"kcal"</span>,
+                recorded_at=recorded_at,
+                source_provider=<span class="st">"fitbit"</span>,
+            ))
+
+        <span class="cm"># Distance (Fitbit reports in miles for US users, km for others)</span>
+        <span class="kw">for</span> dist <span class="kw">in</span> summary.get(<span class="st">"distances"</span>, []):
+            <span class="kw">if</span> dist[<span class="st">"activity"</span>] == <span class="st">"total"</span>:
+                <span class="cm"># Normalize to km</span>
+                value_km = <span class="nb">self</span>._convert_units(
+                    dist[<span class="st">"distance"</span>], <span class="st">"miles"</span>, <span class="st">"km"</span>
+                ) <span class="kw">if</span> raw_data.get(<span class="st">"distance_unit"</span>) == <span class="st">"miles"</span> <span class="kw">else</span> dist[<span class="st">"distance"</span>]
+
+                metrics.append(CanonicalMetric(
+                    user_id=raw_data[<span class="st">"user_id"</span>],
+                    app_user_id=raw_data.get(<span class="st">"app_user_id"</span>),
+                    metric_type=<span class="st">"distance_km"</span>,
+                    value=value_km,
+                    unit=<span class="st">"km"</span>,
+                    recorded_at=recorded_at,
+                    source_provider=<span class="st">"fitbit"</span>,
+                ))
+
+        <span class="cm"># Active minutes (sum all active categories)</span>
+        active_min = (
+            summary.get(<span class="st">"veryActiveMinutes"</span>, <span class="nu">0</span>) +
+            summary.get(<span class="st">"fairlyActiveMinutes"</span>, <span class="nu">0</span>)
+        )
+        <span class="kw">if</span> active_min &gt; <span class="nu">0</span>:
+            metrics.append(CanonicalMetric(
+                user_id=raw_data[<span class="st">"user_id"</span>],
+                app_user_id=raw_data.get(<span class="st">"app_user_id"</span>),
+                metric_type=<span class="st">"active_minutes"</span>,
+                value=<span class="nb">float</span>(active_min),
+                unit=<span class="st">"minutes"</span>,
+                recorded_at=recorded_at,
+                source_provider=<span class="st">"fitbit"</span>,
+                raw_metadata={
+                    <span class="st">"very_active"</span>: summary.get(<span class="st">"veryActiveMinutes"</span>, <span class="nu">0</span>),
+                    <span class="st">"fairly_active"</span>: summary.get(<span class="st">"fairlyActiveMinutes"</span>, <span class="nu">0</span>),
+                    <span class="st">"lightly_active"</span>: summary.get(<span class="st">"lightlyActiveMinutes"</span>, <span class="nu">0</span>),
+                },
+            ))
+
+        <span class="kw">return</span> metrics</pre>
+
+<h3>5.3 Apple Health Transformer (HealthKit Push)</h3>
+<pre><span class="cm"># services/health-service/src/transformers/apple_health_transformer.py</span>
+
+<span class="kw">class</span> <span class="fn">AppleHealthTransformer</span>(BaseDeviceTransformer):
+    provider_name = <span class="st">"apple_watch"</span>
+
+    <span class="kw">def</span> <span class="fn">transform_heart_rate</span>(<span class="nb">self</span>, raw_data: <span class="nb">dict</span>) -&gt; <span class="nb">list</span>[CanonicalMetric]:
+        <span class="dc">&quot;&quot;&quot;Transform HealthKit heart rate samples pushed from iOS app.
+
+        Mobile app sends:
+        {
+            "metrics": [
+                {
+                    "metric_type": "heart_rate",
+                    "value": 72.0,
+                    "unit": "bpm",
+                    "recorded_at": "2026-02-12T10:30:00-05:00",
+                    "source_app": "com.apple.health",
+                    "metadata": {"motion_context": "active"}
+                }
+            ]
+        }
+
+        Key difference: HealthKit timestamps include device timezone.
+        Must convert to UTC before storing.
+        &quot;&quot;&quot;</span>
+        metrics = []
+        <span class="kw">for</span> item <span class="kw">in</span> raw_data.get(<span class="st">"metrics"</span>, []):
+            <span class="kw">if</span> item[<span class="st">"metric_type"</span>] != <span class="st">"heart_rate"</span>:
+                <span class="kw">continue</span>
+
+            recorded_at = <span class="nb">self</span>._to_utc(
+                datetime.fromisoformat(item[<span class="st">"recorded_at"</span>])
+            )
+
+            metrics.append(CanonicalMetric(
+                user_id=raw_data[<span class="st">"user_id"</span>],
+                app_user_id=raw_data.get(<span class="st">"app_user_id"</span>),
+                metric_type=<span class="st">"heart_rate"</span>,
+                value=<span class="nb">float</span>(item[<span class="st">"value"</span>]),
+                unit=<span class="st">"bpm"</span>,
+                recorded_at=recorded_at,
+                source_provider=<span class="st">"apple_watch"</span>,
+                raw_metadata=item.get(<span class="st">"metadata"</span>, {}),
+            ))
+
+        <span class="kw">return</span> metrics</pre>
+
+<h3>5.4 Timezone Handling Rules</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Provider</th><th>Timestamp Format</th><th>Timezone</th><th>Action</th></tr></thead>
+<tbody>
+<tr><td>Fitbit Web API</td><td>UTC</td><td>UTC</td><td>No conversion needed</td></tr>
+<tr><td>Apple HealthKit</td><td>ISO 8601 with offset</td><td>Device local</td><td>Convert to UTC</td></tr>
+<tr><td>Garmin Connect API</td><td>Epoch milliseconds</td><td>UTC</td><td>Convert from epoch</td></tr>
+<tr><td>Garmin Health API</td><td>ISO 8601</td><td>UTC or local</td><td>Check and convert</td></tr>
+<tr><td>Google Health Connect</td><td>ISO 8601 with offset</td><td>Device local</td><td>Convert to UTC</td></tr>
+<tr><td>Whoop API</td><td>ISO 8601 UTC</td><td>UTC</td><td>No conversion needed</td></tr>
+<tr><td>Fitabase CSV</td><td><code>M/D/YYYY H:MM:SS AM/PM</code></td><td>US local (no indicator)</td><td>Infer from user profile TZ</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>5.5 Data Quality Validation Rules</h3>
+<pre>VALIDATION_RULES = {
+    <span class="st">"heart_rate"</span>: {
+        <span class="st">"min"</span>: <span class="nu">20</span>, <span class="st">"max"</span>: <span class="nu">250</span>, <span class="st">"unit"</span>: <span class="st">"bpm"</span>,
+        <span class="st">"max_delta_per_second"</span>: <span class="nu">40</span>,
+    },
+    <span class="st">"steps"</span>: {
+        <span class="st">"min"</span>: <span class="nu">0</span>, <span class="st">"max"</span>: <span class="nu">100000</span>, <span class="st">"unit"</span>: <span class="st">"steps"</span>,
+        <span class="st">"max_per_minute"</span>: <span class="nu">250</span>,
+    },
+    <span class="st">"weight_kg"</span>: {
+        <span class="st">"min"</span>: <span class="nu">20</span>, <span class="st">"max"</span>: <span class="nu">350</span>, <span class="st">"unit"</span>: <span class="st">"kg"</span>,
+        <span class="st">"max_daily_change"</span>: <span class="nu">3</span>,
+    },
+    <span class="st">"sleep_duration_min"</span>: {
+        <span class="st">"min"</span>: <span class="nu">0</span>, <span class="st">"max"</span>: <span class="nu">1440</span>, <span class="st">"unit"</span>: <span class="st">"minutes"</span>,
+    },
+    <span class="st">"spo2"</span>: {
+        <span class="st">"min"</span>: <span class="nu">50</span>, <span class="st">"max"</span>: <span class="nu">100</span>, <span class="st">"unit"</span>: <span class="st">"%"</span>,
+    },
+    <span class="st">"body_fat_pct"</span>: {
+        <span class="st">"min"</span>: <span class="nu">2</span>, <span class="st">"max"</span>: <span class="nu">60</span>, <span class="st">"unit"</span>: <span class="st">"%"</span>,
+    },
+    <span class="st">"hrv_rmssd"</span>: {
+        <span class="st">"min"</span>: <span class="nu">1</span>, <span class="st">"max"</span>: <span class="nu">300</span>, <span class="st">"unit"</span>: <span class="st">"ms"</span>,
+    },
+    <span class="st">"vo2_max"</span>: {
+        <span class="st">"min"</span>: <span class="nu">10</span>, <span class="st">"max"</span>: <span class="nu">90</span>, <span class="st">"unit"</span>: <span class="st">"mL/kg/min"</span>,
+    },
+    <span class="st">"respiratory_rate"</span>: {
+        <span class="st">"min"</span>: <span class="nu">5</span>, <span class="st">"max"</span>: <span class="nu">40</span>, <span class="st">"unit"</span>: <span class="st">"breaths/min"</span>,
+    },
+    <span class="st">"calories_active"</span>: {
+        <span class="st">"min"</span>: <span class="nu">0</span>, <span class="st">"max"</span>: <span class="nu">10000</span>, <span class="st">"unit"</span>: <span class="st">"kcal"</span>,
+    },
+    <span class="st">"calories_total"</span>: {
+        <span class="st">"min"</span>: <span class="nu">800</span>, <span class="st">"max"</span>: <span class="nu">15000</span>, <span class="st">"unit"</span>: <span class="st">"kcal"</span>,
+    },
+}</pre>
+
+<hr>
+
+<!-- ============================================================ -->
+<!-- SECTION 6: CONFLICT RESOLUTION STRATEGY                       -->
+<!-- ============================================================ -->
+<h2 id="section-6">6. Conflict Resolution Strategy</h2>
+
+<h3>6.1 Problem</h3>
+<p>When a user wears both a Fitbit and an Apple Watch, the system receives two sets of heart rate, steps, and sleep data for the same time periods. Without conflict resolution, queries would double-count.</p>
+
+<h3>6.2 Resolution Approach</h3>
+<pre class="diagram">                    +---------------------------------+
+                    |       CONFLICT RESOLUTION         |
+                    |                                   |
+                    |  1. Group metrics by:             |
+                    |     (metric_type, time_window)    |
+                    |                                   |
+                    |  2. For each group, score devices: |
+                    |     base_priority[metric][device]  |
+                    |     + user_primary_boost (+20)     |
+                    |                                   |
+                    |  3. Highest score = is_primary     |
+                    |     Others = is_primary = FALSE    |
+                    |                                   |
+                    |  4. ALL readings kept in DB        |
+                    |     (is_primary filters for        |
+                    |      display, ML uses all)         |
+                    +---------------------------------+</pre>
+
+<h3>6.3 Device Priority Matrix</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Metric Type</th><th>Apple Watch</th><th>Whoop</th><th>Garmin</th><th>Fitbit</th><th>Google Fit</th></tr></thead>
+<tbody>
+<tr><td><code>heart_rate</code></td><td>90</td><td>85</td><td>80</td><td>70</td><td>50</td></tr>
+<tr><td><code>steps</code></td><td>80</td><td>N/A</td><td>85</td><td>80</td><td>60</td></tr>
+<tr><td><code>sleep</code></td><td>80</td><td>95</td><td>75</td><td>70</td><td>50</td></tr>
+<tr><td><code>distance_km</code></td><td>80</td><td>N/A</td><td>90</td><td>75</td><td>60</td></tr>
+<tr><td><code>calories_active</code></td><td>80</td><td>85</td><td>80</td><td>75</td><td>50</td></tr>
+<tr><td><code>weight_kg</code></td><td>50</td><td>N/A</td><td>80</td><td>85</td><td>50</td></tr>
+</tbody>
+</table>
+</div>
+
+<blockquote><strong>Note:</strong> User's explicitly designated "primary device" gets a <strong>+20 priority boost</strong>. For example, if a user selects Fitbit as primary, Fitbit's heart_rate priority becomes 90, matching Apple Watch.</blockquote>
+
+<h3>6.4 Time Window Grouping</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Metric Type</th><th>Window Size</th><th>Rationale</th></tr></thead>
+<tbody>
+<tr><td><code>heart_rate</code></td><td>5 minutes</td><td>HR readings within 5 min from different devices are "same"</td></tr>
+<tr><td><code>steps</code></td><td>1 day</td><td>Daily step counts are naturally deduplicated per day</td></tr>
+<tr><td><code>sleep</code></td><td>1 session</td><td>Sleep sessions that overlap by &gt; 50% are "same"</td></tr>
+<tr><td><code>calories_*</code></td><td>1 day</td><td>Daily calorie totals deduplicated per day</td></tr>
+<tr><td><code>weight_kg</code></td><td>1 day</td><td>Multiple weight readings per day: keep latest from best device</td></tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<!-- ============================================================ -->
+<!-- SECTION 7: DEVICE CONNECTOR ARCHITECTURE                      -->
+<!-- ============================================================ -->
+<h2 id="section-7">7. Device Connector Architecture</h2>
+
+<h3>7.1 Adapter Pattern</h3>
+<pre><span class="cm"># services/health-service/src/connectors/base.py</span>
+
+<span class="kw">from</span> abc <span class="kw">import</span> ABC, abstractmethod
+<span class="kw">from</span> dataclasses <span class="kw">import</span> dataclass
+<span class="kw">from</span> datetime <span class="kw">import</span> datetime
+<span class="kw">from</span> typing <span class="kw">import</span> Optional
+
+<span class="op">@dataclass</span>
+<span class="kw">class</span> <span class="fn">RateLimitInfo</span>:
+    remaining: <span class="nb">int</span>
+    limit: <span class="nb">int</span>
+    reset_at: datetime
+
+<span class="op">@dataclass</span>
+<span class="kw">class</span> <span class="fn">OAuthTokens</span>:
+    access_token: <span class="nb">str</span>
+    refresh_token: Optional[<span class="nb">str</span>]
+    expires_at: Optional[datetime]
+    scopes: <span class="nb">list</span>[<span class="nb">str</span>]
+
+<span class="kw">class</span> <span class="fn">BaseDeviceConnector</span>(ABC):
+    <span class="dc">&quot;&quot;&quot;Abstract base class for device API connectors.&quot;&quot;&quot;</span>
+
+    <span class="op">@property</span>
+    <span class="op">@abstractmethod</span>
+    <span class="kw">def</span> <span class="fn">provider_name</span>(<span class="nb">self</span>) -&gt; <span class="nb">str</span>: ...
+
+    <span class="op">@abstractmethod</span>
+    <span class="kw">async def</span> <span class="fn">get_authorization_url</span>(<span class="nb">self</span>, state: <span class="nb">str</span>, redirect_uri: <span class="nb">str</span>) -&gt; <span class="nb">str</span>:
+        <span class="dc">&quot;&quot;&quot;Generate OAuth authorization URL for user to grant access.&quot;&quot;&quot;</span>
+        ...
+
+    <span class="op">@abstractmethod</span>
+    <span class="kw">async def</span> <span class="fn">exchange_code</span>(<span class="nb">self</span>, code: <span class="nb">str</span>, redirect_uri: <span class="nb">str</span>) -&gt; OAuthTokens:
+        <span class="dc">&quot;&quot;&quot;Exchange authorization code for access/refresh tokens.&quot;&quot;&quot;</span>
+        ...
+
+    <span class="op">@abstractmethod</span>
+    <span class="kw">async def</span> <span class="fn">refresh_token</span>(<span class="nb">self</span>, refresh_token: <span class="nb">str</span>) -&gt; OAuthTokens:
+        <span class="dc">&quot;&quot;&quot;Refresh an expired access token.&quot;&quot;&quot;</span>
+        ...
+
+    <span class="op">@abstractmethod</span>
+    <span class="kw">async def</span> <span class="fn">fetch_activity</span>(<span class="nb">self</span>, access_token: <span class="nb">str</span>, since: datetime, until: datetime) -&gt; <span class="nb">dict</span>:
+        <span class="dc">&quot;&quot;&quot;Pull activity data from the device API.&quot;&quot;&quot;</span>
+        ...
+
+    <span class="op">@abstractmethod</span>
+    <span class="kw">async def</span> <span class="fn">fetch_sleep</span>(<span class="nb">self</span>, access_token: <span class="nb">str</span>, since: datetime, until: datetime) -&gt; <span class="nb">dict</span>:
+        <span class="dc">&quot;&quot;&quot;Pull sleep data from the device API.&quot;&quot;&quot;</span>
+        ...
+
+    <span class="op">@abstractmethod</span>
+    <span class="kw">async def</span> <span class="fn">fetch_heart_rate</span>(<span class="nb">self</span>, access_token: <span class="nb">str</span>, since: datetime, until: datetime) -&gt; <span class="nb">dict</span>:
+        <span class="dc">&quot;&quot;&quot;Pull heart rate data from the device API.&quot;&quot;&quot;</span>
+        ...
+
+    <span class="op">@abstractmethod</span>
+    <span class="kw">async def</span> <span class="fn">fetch_weight</span>(<span class="nb">self</span>, access_token: <span class="nb">str</span>, since: datetime, until: datetime) -&gt; <span class="nb">dict</span>:
+        <span class="dc">&quot;&quot;&quot;Pull weight/body composition data from the device API.&quot;&quot;&quot;</span>
+        ...
+
+    <span class="op">@abstractmethod</span>
+    <span class="kw">async def</span> <span class="fn">revoke_access</span>(<span class="nb">self</span>, access_token: <span class="nb">str</span>) -&gt; <span class="nb">bool</span>:
+        <span class="dc">&quot;&quot;&quot;Revoke user access (for device disconnection).&quot;&quot;&quot;</span>
+        ...
+
+    <span class="op">@abstractmethod</span>
+    <span class="kw">async def</span> <span class="fn">get_rate_limit_status</span>(<span class="nb">self</span>) -&gt; RateLimitInfo:
+        <span class="dc">&quot;&quot;&quot;Check remaining API rate limit quota.&quot;&quot;&quot;</span>
+        ...</pre>
+
+<h3>7.2 Fitbit Connector</h3>
+<pre><span class="cm"># services/health-service/src/connectors/fitbit_connector.py</span>
+
+<span class="kw">import</span> httpx
+<span class="kw">import</span> hashlib
+<span class="kw">import</span> base64
+<span class="kw">import</span> secrets
+<span class="kw">from</span> datetime <span class="kw">import</span> datetime, timedelta, timezone
+
+FITBIT_API_BASE = <span class="st">"https://api.fitbit.com"</span>
+FITBIT_AUTH_URL = <span class="st">"https://www.fitbit.com/oauth2/authorize"</span>
+FITBIT_TOKEN_URL = <span class="st">"https://api.fitbit.com/oauth2/token"</span>
+
+<span class="kw">class</span> <span class="fn">FitbitConnector</span>(BaseDeviceConnector):
+    provider_name = <span class="st">"fitbit"</span>
+
+    SCOPES = [
+        <span class="st">"activity"</span>, <span class="st">"heartrate"</span>, <span class="st">"sleep"</span>, <span class="st">"weight"</span>,
+        <span class="st">"profile"</span>, <span class="st">"settings"</span>, <span class="st">"oxygen_saturation"</span>,
+        <span class="st">"respiratory_rate"</span>, <span class="st">"temperature"</span>,
+    ]
+
+    <span class="kw">def</span> <span class="fn">__init__</span>(<span class="nb">self</span>, client_id: <span class="nb">str</span>, client_secret: <span class="nb">str</span>):
+        <span class="nb">self</span>.client_id = client_id
+        <span class="nb">self</span>.client_secret = client_secret
+
+    <span class="kw">async def</span> <span class="fn">get_authorization_url</span>(<span class="nb">self</span>, state: <span class="nb">str</span>, redirect_uri: <span class="nb">str</span>) -&gt; <span class="nb">str</span>:
+        <span class="dc">&quot;&quot;&quot;Generate Fitbit OAuth 2.0 authorization URL with PKCE.&quot;&quot;&quot;</span>
+        code_verifier = secrets.token_urlsafe(<span class="nu">64</span>)
+        code_challenge = base64.urlsafe_b64encode(
+            hashlib.sha256(code_verifier.encode()).digest()
+        ).rstrip(<span class="st">b"="</span>).decode()
+
+        params = {
+            <span class="st">"response_type"</span>: <span class="st">"code"</span>,
+            <span class="st">"client_id"</span>: <span class="nb">self</span>.client_id,
+            <span class="st">"redirect_uri"</span>: redirect_uri,
+            <span class="st">"scope"</span>: <span class="st">" "</span>.join(<span class="nb">self</span>.SCOPES),
+            <span class="st">"code_challenge"</span>: code_challenge,
+            <span class="st">"code_challenge_method"</span>: <span class="st">"S256"</span>,
+            <span class="st">"state"</span>: state,
+        }
+        <span class="cm"># Store code_verifier for exchange step</span>
+        <span class="kw">return</span> <span class="st">f"{FITBIT_AUTH_URL}?{'&amp;'.join(f'{k}={v}' for k, v in params.items())}"</span>
+
+    <span class="kw">async def</span> <span class="fn">fetch_heart_rate</span>(<span class="nb">self</span>, access_token: <span class="nb">str</span>, since: datetime, until: datetime) -&gt; <span class="nb">dict</span>:
+        <span class="dc">&quot;&quot;&quot;Pull intraday heart rate. Rate limit: 150 req/hr per user.&quot;&quot;&quot;</span>
+        all_data = []
+        current_date = since.date()
+        end_date = until.date()
+
+        <span class="kw">async with</span> httpx.AsyncClient(timeout=<span class="nu">30.0</span>) <span class="kw">as</span> client:
+            <span class="kw">while</span> current_date &lt;= end_date:
+                date_str = current_date.isoformat()
+                url = (
+                    <span class="st">f"{FITBIT_API_BASE}/1/user/-/activities/heart"</span>
+                    <span class="st">f"/date/{date_str}/1d/1sec.json"</span>
+                )
+                response = <span class="kw">await</span> client.get(
+                    url,
+                    headers={<span class="st">"Authorization"</span>: <span class="st">f"Bearer {access_token}"</span>},
+                )
+
+                remaining = <span class="nb">int</span>(response.headers.get(
+                    <span class="st">"Fitbit-Rate-Limit-Remaining"</span>, <span class="st">"150"</span>
+                ))
+                <span class="kw">if</span> remaining &lt; <span class="nu">10</span>:
+                    reset_secs = <span class="nb">int</span>(response.headers.get(
+                        <span class="st">"Fitbit-Rate-Limit-Reset"</span>, <span class="st">"3600"</span>
+                    ))
+                    <span class="kw">await</span> asyncio.sleep(<span class="nb">min</span>(reset_secs, <span class="nu">60</span>))
+
+                <span class="kw">if</span> response.status_code == <span class="nu">200</span>:
+                    all_data.append({
+                        <span class="st">"date"</span>: date_str,
+                        **response.json(),
+                    })
+                <span class="kw">elif</span> response.status_code == <span class="nu">429</span>:
+                    <span class="kw">await</span> asyncio.sleep(<span class="nu">60</span>)
+                    <span class="kw">continue</span>
+                <span class="kw">else</span>:
+                    response.raise_for_status()
+
+                current_date += timedelta(days=<span class="nu">1</span>)
+
+        <span class="kw">return</span> {<span class="st">"heart_rate_days"</span>: all_data}</pre>
+
+<h3>7.3 Mobile Push API Endpoint</h3>
+<pre><span class="cm"># services/health-service/src/api/device/mobile_push.py</span>
+
+<span class="kw">from</span> fastapi <span class="kw">import</span> APIRouter, Depends
+<span class="kw">from</span> pydantic <span class="kw">import</span> BaseModel
+<span class="kw">from</span> datetime <span class="kw">import</span> datetime
+<span class="kw">from</span> typing <span class="kw">import</span> Optional
+
+router = APIRouter(prefix=<span class="st">"/device/mobile-push"</span>, tags=[<span class="st">"Mobile Push"</span>])
+
+<span class="kw">class</span> <span class="fn">MobileMetricItem</span>(BaseModel):
+    metric_type: <span class="nb">str</span>
+    value: <span class="nb">float</span>
+    unit: <span class="nb">str</span>
+    recorded_at: datetime
+    end_at: Optional[datetime] = <span class="nu">None</span>
+    source_app: Optional[<span class="nb">str</span>] = <span class="nu">None</span>
+    metadata: <span class="nb">dict</span> = {}
+
+<span class="kw">class</span> <span class="fn">MobileHealthPayload</span>(BaseModel):
+    <span class="dc">&quot;&quot;&quot;Batched health data from HealthKit or Health Connect.&quot;&quot;&quot;</span>
+    provider: <span class="nb">str</span>    <span class="cm"># "apple_health" or "google_health_connect"</span>
+    device_model: Optional[<span class="nb">str</span>] = <span class="nu">None</span>
+    os_version: Optional[<span class="nb">str</span>] = <span class="nu">None</span>
+    metrics: <span class="nb">list</span>[MobileMetricItem]
+
+<span class="op">@router.post</span>(
+    <span class="st">"/{user_id}"</span>,
+    status_code=<span class="nu">202</span>,
+    summary=<span class="st">"Push health data from mobile device"</span>,
+    description=(
+        <span class="st">"Accepts batched health metrics from HealthKit (iOS) or "</span>
+        <span class="st">"Health Connect (Android). Returns 202 Accepted immediately. "</span>
+        <span class="st">"Data is processed asynchronously via Pub/Sub."</span>
+    ),
+)
+<span class="kw">async def</span> <span class="fn">push_mobile_health_data</span>(
+    user_id: <span class="nb">str</span>,
+    payload: MobileHealthPayload,
+):
+    <span class="dc">&quot;&quot;&quot;Receive and queue health data pushed from mobile device.
+
+    Flow:
+    1. Validate user access (Firebase UID match)
+    2. Publish to Pub/Sub topic 'health-data-ingest'
+    3. Return 202 Accepted immediately
+    4. Worker processes: transform -&gt; deduplicate -&gt; write canonical metrics
+    &quot;&quot;&quot;</span>
+    <span class="cm"># Publish to Pub/Sub for async processing</span>
+    <span class="cm"># Return 202 immediately</span>
+    <span class="kw">pass</span></pre>
+
+<h3>7.4 Webhook Receivers</h3>
+<pre><span class="cm"># services/health-service/src/api/device/webhooks.py</span>
+
+<span class="kw">from</span> fastapi <span class="kw">import</span> APIRouter, Request, Response, Header
+<span class="kw">import</span> hmac
+<span class="kw">import</span> hashlib
+<span class="kw">import</span> base64
+
+router = APIRouter(prefix=<span class="st">"/webhooks"</span>, tags=[<span class="st">"Webhooks"</span>])
+
+<span class="op">@router.get</span>(<span class="st">"/fitbit/notify"</span>)
+<span class="kw">async def</span> <span class="fn">fitbit_webhook_verify</span>(verify: <span class="nb">str</span>):
+    <span class="dc">&quot;&quot;&quot;Fitbit subscription verification endpoint.
+    Returns the verify code as plain text to confirm ownership.&quot;&quot;&quot;</span>
+    <span class="kw">return</span> Response(content=verify, media_type=<span class="st">"text/plain"</span>)
+
+<span class="op">@router.post</span>(<span class="st">"/fitbit/notify"</span>)
+<span class="kw">async def</span> <span class="fn">fitbit_webhook_notify</span>(
+    request: Request,
+    x_fitbit_signature: <span class="nb">str</span> = Header(...),
+):
+    <span class="dc">&quot;&quot;&quot;Receive Fitbit Subscription API notifications.
+
+    Fitbit sends a POST when data changes for subscribed users.
+    We verify the HMAC-SHA1 signature, then enqueue a pull job
+    for each affected user/collection.
+    &quot;&quot;&quot;</span>
+    body = <span class="kw">await</span> request.body()
+    expected = base64.b64encode(
+        hmac.new(
+            SUBSCRIBER_VERIFICATION_CODE.encode(),
+            body,
+            hashlib.sha1,
+        ).digest()
+    ).decode()
+
+    <span class="kw">if not</span> hmac.compare_digest(expected, x_fitbit_signature):
+        <span class="kw">return</span> Response(status_code=<span class="nu">404</span>)
+
+    <span class="cm"># Parse notifications and enqueue pull jobs</span>
+    <span class="kw">return</span> Response(status_code=<span class="nu">204</span>)
+
+<span class="op">@router.post</span>(<span class="st">"/garmin/notify"</span>)
+<span class="kw">async def</span> <span class="fn">garmin_health_api_push</span>(request: Request):
+    <span class="dc">&quot;&quot;&quot;Receive Garmin Health API push data.
+
+    Unlike Fitbit, Garmin Health API pushes COMPLETE data payloads
+    (not just notifications). Data arrives as JSON with summaries,
+    epochs, activities, sleep, body composition, etc.
+    &quot;&quot;&quot;</span>
+    body = <span class="kw">await</span> request.body()
+    <span class="cm"># Verify Garmin signature (HMAC-SHA256)</span>
+    <span class="cm"># Transform and write directly (no pull needed)</span>
+    <span class="kw">return</span> Response(status_code=<span class="nu">200</span>)
+
+<span class="op">@router.post</span>(<span class="st">"/whoop/notify"</span>)
+<span class="kw">async def</span> <span class="fn">whoop_webhook</span>(request: Request):
+    <span class="dc">&quot;&quot;&quot;Receive Whoop webhook events for recovery, strain, sleep, workout.
+
+    Whoop sends events when new data is available.
+    Verify HMAC-SHA256 signature, then enqueue pull job.
+    &quot;&quot;&quot;</span>
+    body = <span class="kw">await</span> request.body()
+    <span class="cm"># Verify Whoop signature</span>
+    <span class="cm"># Enqueue data pull for affected user</span>
+    <span class="kw">return</span> Response(status_code=<span class="nu">200</span>)</pre>
+
+<hr>
+
+<!-- ============================================================ -->
+<!-- SECTION 8: SCALABILITY DESIGN                                 -->
+<!-- ============================================================ -->
+<h2 id="section-8">8. Scalability Design</h2>
+
+<h3>8.1 Volume Estimates</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Metric</th><th>Per User/Day</th><th>1K Users</th><th>100K Users</th><th>1M Users</th></tr></thead>
+<tbody>
+<tr><td>Heart rate (1/sec, 16 hrs)</td><td>57,600 rows</td><td>57.6M/day</td><td>5.76B/day</td><td>57.6B/day</td></tr>
+<tr><td>Minute activity</td><td>1,440 rows</td><td>1.44M/day</td><td>144M/day</td><td>1.44B/day</td></tr>
+<tr><td>Hourly activity</td><td>24 rows</td><td>24K/day</td><td>2.4M/day</td><td>24M/day</td></tr>
+<tr><td>Daily activity</td><td>1 row</td><td>1K/day</td><td>100K/day</td><td>1M/day</td></tr>
+<tr><td>Sleep minutes (~8hrs)</td><td>480 rows</td><td>480K/day</td><td>48M/day</td><td>480M/day</td></tr>
+<tr><td><strong>Total daily rows</strong></td><td><strong>~60K</strong></td><td><strong>~60M</strong></td><td><strong>~6B</strong></td><td><strong>~60B</strong></td></tr>
+<tr><td><strong>Annual rows</strong></td><td><strong>~22M</strong></td><td><strong>~22B</strong></td><td><strong>~2.2T</strong></td><td><strong>~22T</strong></td></tr>
+<tr><td><strong>Storage (est.)</strong></td><td>~2 GB/yr</td><td>~2 TB/yr</td><td>~200 TB/yr</td><td>~2 PB/yr</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>8.2 Database Partitioning Strategy</h3>
+<pre class="diagram">canonical_metric (parent - partitioned by RANGE on recorded_at)
++-- canonical_metric_2026_01 (January 2026)
++-- canonical_metric_2026_02 (February 2026)
++-- canonical_metric_2026_03 (March 2026)
++-- ...
++-- (auto-created monthly by partition management function)</pre>
+
+<p><strong>Partition management function:</strong></p>
+<pre><span class="kw">CREATE OR REPLACE FUNCTION</span> device.create_monthly_partitions()
+<span class="kw">RETURNS</span> <span class="nb">void</span> <span class="kw">AS</span> $$
+<span class="kw">DECLARE</span>
+    start_date <span class="nb">DATE</span>;
+    end_date <span class="nb">DATE</span>;
+    partition_name <span class="nb">TEXT</span>;
+<span class="kw">BEGIN</span>
+    <span class="cm">-- Create partitions for next 3 months</span>
+    <span class="kw">FOR</span> i <span class="kw">IN</span> <span class="nu">0</span>..<span class="nu">2</span> <span class="kw">LOOP</span>
+        start_date := <span class="fn">date_trunc</span>(<span class="st">'month'</span>, <span class="fn">CURRENT_DATE</span> + (i || <span class="st">' months'</span>)::<span class="nb">interval</span>);
+        end_date := start_date + <span class="st">'1 month'</span>::<span class="nb">interval</span>;
+        partition_name := <span class="st">'canonical_metric_'</span> || <span class="fn">to_char</span>(start_date, <span class="st">'YYYY_MM'</span>);
+
+        <span class="kw">EXECUTE</span> <span class="fn">format</span>(
+            <span class="st">'CREATE TABLE IF NOT EXISTS device.%I PARTITION OF device.canonical_metric
+             FOR VALUES FROM (%L) TO (%L)'</span>,
+            partition_name, start_date, end_date
+        );
+        <span class="kw">RAISE NOTICE</span> <span class="st">'Ensured partition % exists'</span>, partition_name;
+    <span class="kw">END LOOP</span>;
+<span class="kw">END</span>;
+$$ <span class="kw">LANGUAGE</span> plpgsql;
+
+<span class="cm">-- Called monthly by Cloud Scheduler</span>
+<span class="kw">SELECT</span> device.create_monthly_partitions();</pre>
+
+<h3>8.3 Read Replica Architecture</h3>
+<pre class="diagram">+---------------+     +--------------+     +------------------+
+| Health Service |     | Cloud SQL    |     | Cloud SQL        |
+| (writes)      |----&gt;| Proxy        |----&gt;| PRIMARY          |
+| Ingest Workers|     | (IAM auth)   |     | (read/write)     |
++---------------+     +--------------+     +--------+---------+
+                                                    | Streaming
+                                                    | replication
++---------------+     +--------------+     +--------v---------+
+| ML Prediction |     | Cloud SQL    |     | Cloud SQL        |
+| Coaching Svc  |----&gt;| Proxy        |----&gt;| READ REPLICA     |
+| Mobile API    |     | (IAM auth)   |     | (read-only)      |
+| Admin Portal  |     |              |     |                  |
++---------------+     +--------------+     +------------------+</pre>
+
+<p><strong>Routing rules:</strong></p>
+<ul>
+<li>Writes (ingestion, job updates) &rarr; Primary instance</li>
+<li>Reads (API queries, dashboards, ML features) &rarr; Read replica</li>
+<li>Materialized view refresh &rarr; Primary (then replicates)</li>
+</ul>
+
+<h3>8.4 Connection Pooling</h3>
+<pre><span class="cm"># Current: SQLAlchemy pool per service instance</span>
+engine = <span class="fn">create_async_engine</span>(
+    DATABASE_URL,
+    pool_size=<span class="nu">5</span>,        <span class="cm"># persistent connections</span>
+    max_overflow=<span class="nu">10</span>,    <span class="cm"># burst connections</span>
+    pool_pre_ping=<span class="nu">True</span>, <span class="cm"># health check</span>
+)
+
+<span class="cm"># Scaled: Add PgBouncer for connection multiplexing</span>
+<span class="cm"># PgBouncer (transaction mode) sits between services and Cloud SQL</span>
+<span class="cm"># 100 service instances x 5 connections = 500 connections</span>
+<span class="cm"># &rarr; PgBouncer &rarr; 50 DB connections</span></pre>
+
+<h3>8.5 Worker Pool Scaling</h3>
+<pre class="diagram">+------------------------------------------------------+
+|           CLOUD RUN JOBS (Ingestion Workers)          |
+|                                                       |
+|  +---------+  +---------+  +---------+               |
+|  |Worker 1 |  |Worker 2 |  |Worker N |  (auto-scale  |
+|  |         |  |         |  |         |   0 to 100    |
+|  | Pull    |  | Pull    |  | Pull    |   based on    |
+|  | message |  | message |  | message |   queue       |
+|  | from    |  | from    |  | from    |   depth)      |
+|  | Pub/Sub |  | Pub/Sub |  | Pub/Sub |               |
+|  +---------+  +---------+  +---------+               |
+|                                                       |
+|  Each worker:                                         |
+|  1. Pulls batch from Pub/Sub subscription             |
+|  2. Transforms raw data -&gt; CanonicalMetric            |
+|  3. Validates against quality rules                   |
+|  4. Deduplicates within batch                         |
+|  5. Batch upserts to canonical_metric (5000 rows)     |
+|  6. ACKs messages on success; NACKs on failure        |
+|  7. Failed messages go to Dead Letter Queue           |
++------------------------------------------------------+</pre>
+
+<h3>8.6 Data Archival Strategy</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Data Age</th><th>Storage Tier</th><th>Access Pattern</th><th>Action</th></tr></thead>
+<tbody>
+<tr><td>0-90 days</td><td>PostgreSQL (hot partitions)</td><td>Full resolution, all queries</td><td>Active indexes</td></tr>
+<tr><td>90 days - 2 years</td><td>PostgreSQL (warm partitions)</td><td>Full resolution, slower queries</td><td>Reduced indexes</td></tr>
+<tr><td>2-5 years</td><td>BigQuery</td><td>Aggregated/analytical queries</td><td>Export + detach partition</td></tr>
+<tr><td>5+ years</td><td>Cloud Storage (Coldline, Parquet)</td><td>Regulatory retention only</td><td>Bulk export</td></tr>
+</tbody>
+</table>
+</div>
+
+<pre><span class="cm"># Archival job (runs monthly via Cloud Scheduler)</span>
+<span class="kw">async def</span> <span class="fn">archive_old_partitions</span>():
+    <span class="dc">&quot;&quot;&quot;Move partitions older than 2 years to BigQuery, then detach.&quot;&quot;&quot;</span>
+    cutoff_month = (datetime.utcnow() - timedelta(days=<span class="nu">730</span>)).strftime(<span class="st">'%Y_%m'</span>)
+    partition_name = <span class="st">f"canonical_metric_{cutoff_month}"</span>
+
+    <span class="cm"># 1. Export partition to GCS as Parquet</span>
+    <span class="kw">await</span> export_to_gcs(partition_name, <span class="st">f"gs://archive/{partition_name}.parquet"</span>)
+
+    <span class="cm"># 2. Load Parquet into BigQuery</span>
+    <span class="kw">await</span> load_to_bigquery(<span class="st">f"gs://archive/{partition_name}.parquet"</span>)
+
+    <span class="cm"># 3. Detach and drop partition from PostgreSQL</span>
+    <span class="kw">await</span> execute(<span class="st">f"ALTER TABLE device.canonical_metric DETACH PARTITION device.{partition_name}"</span>)
+    <span class="kw">await</span> execute(<span class="st">f"DROP TABLE device.{partition_name}"</span>)</pre>
+
+<hr>
+
+<!-- ============================================================ -->
+<!-- SECTION 9: CHANGES TO CURRENT SYSTEM                          -->
+<!-- ============================================================ -->
+<h2 id="section-9">9. Changes to Current System</h2>
+
+<h3>9.1 Health Service Changes</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Component</th><th>Change Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>src/connectors/</code></td><td><strong>New package</strong></td><td><code>base.py</code>, <code>fitbit.py</code>, <code>garmin.py</code>, <code>whoop.py</code> &mdash; device API adapters</td></tr>
+<tr><td><code>src/transformers/</code></td><td><strong>New package</strong></td><td><code>base.py</code>, <code>fitbit.py</code>, <code>apple_health.py</code>, <code>garmin.py</code>, <code>google_fit.py</code>, <code>whoop.py</code>, <code>fitabase_csv.py</code> &mdash; data transformers</td></tr>
+<tr><td><code>src/api/device/mobile_push.py</code></td><td><strong>New file</strong></td><td>POST endpoint for HealthKit/Health Connect push</td></tr>
+<tr><td><code>src/api/device/webhooks.py</code></td><td><strong>New file</strong></td><td>Webhook receivers for Fitbit/Garmin/Whoop</td></tr>
+<tr><td><code>src/api/device/oauth.py</code></td><td><strong>New file</strong></td><td>OAuth authorization/callback endpoints for device linking</td></tr>
+<tr><td><code>src/services/sync_orchestrator.py</code></td><td><strong>New file</strong></td><td>Scheduled sync coordination with watermarks</td></tr>
+<tr><td><code>src/services/conflict_resolver.py</code></td><td><strong>New file</strong></td><td>Multi-device metric deduplication</td></tr>
+<tr><td><code>src/services/metric_writer.py</code></td><td><strong>New file</strong></td><td>Canonical metric batch writer with deduplication</td></tr>
+<tr><td><code>src/services/ingestion_service.py</code></td><td><strong>Modified</strong></td><td>Refactor to output to canonical_metric via transformer pattern (backward-compatible dual-write)</td></tr>
+<tr><td><code>src/main.py</code></td><td><strong>Modified</strong></td><td>Register new routers (mobile_push, webhooks, oauth)</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>9.2 Database Changes</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Table</th><th>Change Type</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>device.canonical_metric</code></td><td><strong>New</strong></td><td>Partitioned unified metric store</td></tr>
+<tr><td><code>device.user_identity_map</code></td><td><strong>New</strong></td><td>Firebase UID &#8596; device user_id bridge</td></tr>
+<tr><td><code>device.oauth_token</code></td><td><strong>New</strong></td><td>Encrypted OAuth token vault</td></tr>
+<tr><td><code>device.sync_watermark</code></td><td><strong>New</strong></td><td>Incremental sync position tracking</td></tr>
+<tr><td><code>device.whoop_recovery</code></td><td><strong>New</strong></td><td>Whoop-specific recovery/strain data</td></tr>
+<tr><td><code>device.garmin_body_battery</code></td><td><strong>New</strong></td><td>Garmin-specific body battery data</td></tr>
+<tr><td><code>device.sleep_stage_detail</code></td><td><strong>New</strong></td><td>Cross-device detailed sleep stages</td></tr>
+<tr><td><code>device.daily_summary_mv</code></td><td><strong>New</strong></td><td>Materialized view for daily aggregations</td></tr>
+<tr><td>Existing 7 fact tables</td><td><strong>Unchanged</strong></td><td>Kept for backward compatibility during transition</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>9.3 Mobile App (Flutter) Changes</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Component</th><th>Change</th></tr></thead>
+<tbody>
+<tr><td><code>pubspec.yaml</code></td><td>Add <code>health: ^10.0.0</code> package (HealthKit + Health Connect)</td></tr>
+<tr><td><code>health_repository.dart</code></td><td>Real implementation using Health package + push to server</td></tr>
+<tr><td><code>device_sync_controller.dart</code></td><td>Replace mock data with real device sync logic</td></tr>
+<tr><td><code>device_connection.dart</code></td><td>Add <code>whoop</code> to DeviceType enum</td></tr>
+<tr><td><strong>New:</strong> <code>health_sync_service.dart</code></td><td>Background sync service (every 15 min + on foreground)</td></tr>
+<tr><td><strong>New:</strong> <code>oauth_flow_page.dart</code></td><td>OAuth WebView for Fitbit/Garmin/Whoop linking</td></tr>
+<tr><td><strong>New:</strong> <code>device_settings_page.dart</code></td><td>Primary device selection, data source management</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>9.4 Admin Portal Changes</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Component</th><th>Change</th></tr></thead>
+<tbody>
+<tr><td><code>DataIngestionPage.tsx</code></td><td>New tabs: "Device Connectors", "Sync Status", "Data Quality"</td></tr>
+<tr><td><strong>New:</strong> Connector Management UI</td><td>Configure OAuth client credentials per provider</td></tr>
+<tr><td><strong>New:</strong> Sync Monitoring Dashboard</td><td>Real-time sync status, queue depth, error rates</td></tr>
+<tr><td><strong>New:</strong> Data Quality Dashboard</td><td>Validation failures, data freshness heatmap</td></tr>
+<tr><td><code>device-service.ts</code></td><td>New API methods for connectors, sync status, data quality</td></tr>
+<tr><td><code>types/device.ts</code></td><td>New interfaces for canonical metrics, connectors, sync status</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>9.5 API Gateway (NGINX) Changes</h3>
+<pre><span class="cm"># New routes in nginx.conf</span>
+
+<span class="cm"># Webhook endpoints (no auth -- verified by provider signatures)</span>
+<span class="kw">location</span> /api/v1/webhooks/ {
+    limit_req zone=api_limit burst=<span class="nu">50</span> nodelay;
+    proxy_pass http://health_service/webhooks/;
+}
+
+<span class="cm"># Mobile push endpoint (authenticated)</span>
+<span class="kw">location</span> /api/v1/device/mobile-push/ {
+    limit_req zone=api_limit burst=<span class="nu">20</span> nodelay;
+    proxy_pass http://health_service/device/mobile-push/;
+}
+
+<span class="cm"># OAuth callback endpoints</span>
+<span class="kw">location</span> /api/v1/device/oauth/ {
+    limit_req zone=api_limit burst=<span class="nu">10</span> nodelay;
+    proxy_pass http://health_service/device/oauth/;
+}</pre>
+
+<h3>9.6 Migration Strategy</h3>
+<pre class="diagram">Phase 1: ADDITIVE (No breaking changes)
+-----------------------------------------
+  [ok] Create new tables (canonical_metric, oauth_token, etc.)
+  [ok] Deploy new connectors/transformers
+  [ok] Dual-write: existing tables + canonical_metric
+  [ok] Existing API endpoints continue working
+
+Phase 2: TRANSITION (Parallel operation)
+-----------------------------------------
+  [ok] Backfill canonical_metric from existing fact tables
+  [ok] New consumers read from canonical_metric
+  [ok] Existing consumers still read from old tables
+  [ok] Validate data consistency between layers
+
+Phase 3: CUTOVER (Consumer migration)
+-----------------------------------------
+  [ok] Migrate all consumers to canonical_metric / daily_summary_mv
+  [ok] Mobile API reads from canonical_metric
+  [ok] ML prediction reads from canonical_metric
+  [ok] Coaching service reads from canonical_metric
+
+Phase 4: CLEANUP (Remove dual-write)
+-----------------------------------------
+  [ok] Mark old fact tables as read-only
+  [ok] Remove dual-write from ingestion pipeline
+  [ok] Old tables retained for historical reference
+  [ok] Eventually archive and drop after validation period</pre>
+
+<hr>
+
+<!-- ============================================================ -->
+<!-- SECTION 10: SECURITY AND PRIVACY                              -->
+<!-- ============================================================ -->
+<h2 id="section-10">10. Security and Privacy</h2>
+
+<h3>10.1 OAuth Token Lifecycle</h3>
+<pre class="diagram">+----------------------------------------------------------------+
+|                  OAUTH TOKEN LIFECYCLE                          |
+|                                                                |
+|  1. USER INITIATES DEVICE LINK                                 |
+|     Mobile App -&gt; GET /device/oauth/{provider}/authorize       |
+|     -&gt; Returns redirect URL (with PKCE code_challenge)         |
+|                                                                |
+|  2. USER AUTHORIZES (in-app browser)                           |
+|     Provider OAuth page -&gt; User grants permissions             |
+|                                                                |
+|  3. CALLBACK RECEIVED                                          |
+|     Provider -&gt; GET /device/oauth/{provider}/callback          |
+|     ?code=xxx&amp;state=yyy                                        |
+|     Server exchanges code for access + refresh tokens          |
+|                                                                |
+|  4. TOKENS ENCRYPTED AND STORED                                |
+|     access_token  -&gt; AES-256-GCM(Cloud KMS key) -&gt; BYTEA      |
+|     refresh_token -&gt; AES-256-GCM(Cloud KMS key) -&gt; BYTEA      |
+|     Stored in device.oauth_token                               |
+|                                                                |
+|  5. TOKEN REFRESH (automatic before expiry)                    |
+|     Sync orchestrator checks token_expiry before each sync     |
+|     Refresh via provider-specific endpoint                     |
+|     Re-encrypt and store new tokens                            |
+|                                                                |
+|  6. TOKEN REVOCATION (user disconnects device)                 |
+|     Server revokes token at provider API                       |
+|     DELETE FROM device.oauth_token                             |
+|     Wipe all user data from that provider (if requested)       |
++----------------------------------------------------------------+</pre>
+
+<h3>10.2 HIPAA/GDPR Compliance</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Requirement</th><th>Implementation</th></tr></thead>
+<tbody>
+<tr><td><strong>Data minimization</strong></td><td>Request only necessary OAuth scopes per user's consented data types</td></tr>
+<tr><td><strong>Right to erasure</strong></td><td>Cascade delete through all device.* tables on user deletion request</td></tr>
+<tr><td><strong>Data portability</strong></td><td>Export endpoint producing JSON/CSV of all user health data</td></tr>
+<tr><td><strong>Consent tracking</strong></td><td><code>device.user_consent</code> table recording what/when user consented</td></tr>
+<tr><td><strong>Audit trail</strong></td><td>All data access logged in <code>public.audit_logs</code> table</td></tr>
+<tr><td><strong>Encryption at rest</strong></td><td>Cloud SQL default encryption + field-level AES-256-GCM for tokens</td></tr>
+<tr><td><strong>Encryption in transit</strong></td><td>TLS 1.3 for all connections (API, DB, internal services)</td></tr>
+<tr><td><strong>Data retention</strong></td><td>Configurable per-user; default 2 years active + 5 years archive</td></tr>
+<tr><td><strong>Access control</strong></td><td>Row-level filtering: users access only own data</td></tr>
+<tr><td><strong>BAA</strong></td><td>GCP Business Associate Agreement for HIPAA covered entities</td></tr>
+<tr><td><strong>Data residency</strong></td><td>Cloud SQL region selection for data sovereignty requirements</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>10.3 Webhook Signature Verification</h3>
+<p>Each provider uses a different signature scheme:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Provider</th><th>Signature Header</th><th>Algorithm</th><th>Verification Key</th></tr></thead>
+<tbody>
+<tr><td>Fitbit</td><td><code>X-Fitbit-Signature</code></td><td>HMAC-SHA1</td><td>Subscriber verification code + client_secret</td></tr>
+<tr><td>Garmin</td><td>Custom header</td><td>HMAC-SHA256</td><td>Consumer secret</td></tr>
+<tr><td>Whoop</td><td><code>X-Whoop-Signature</code></td><td>HMAC-SHA256</td><td>Webhook secret (from dashboard)</td></tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<!-- ============================================================ -->
+<!-- SECTION 11: MONITORING AND OBSERVABILITY                      -->
+<!-- ============================================================ -->
+<h2 id="section-11">11. Monitoring and Observability</h2>
+
+<h3>11.1 Key Metrics and Alerts</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Metric</th><th>Measurement</th><th>Alert Threshold</th></tr></thead>
+<tbody>
+<tr><td>Pub/Sub queue depth</td><td>Unacked messages in <code>health-data-ingest</code></td><td>&gt; 10,000 messages</td></tr>
+<tr><td>Ingestion latency (p99)</td><td>Time from enqueue to DB write</td><td>&gt; 5 minutes</td></tr>
+<tr><td>Data freshness per user</td><td><code>NOW() - MAX(recorded_at)</code> per active user</td><td>&gt; 1 hour</td></tr>
+<tr><td>OAuth token refresh failures</td><td>Counter per provider</td><td>&gt; 5 failures in 10 min</td></tr>
+<tr><td>Validation rejection rate</td><td>% of metrics failing quality checks</td><td>&gt; 5% per provider</td></tr>
+<tr><td>Dead letter queue size</td><td>Messages in DLQ subscription</td><td>&gt; 0 (any message)</td></tr>
+<tr><td>API rate limit utilization</td><td>% of quota consumed per provider</td><td>&gt; 80%</td></tr>
+<tr><td>Sync job failure rate</td><td>% of jobs with status='failed'</td><td>&gt; 10%</td></tr>
+<tr><td>Canonical metric write throughput</td><td>Rows/second written</td><td>&lt; 1,000 rows/sec (warning)</td></tr>
+<tr><td>Partition size</td><td>Row count per monthly partition</td><td>&gt; 1B rows (plan sub-partition)</td></tr>
+<tr><td>Connection pool utilization</td><td>Active / max connections</td><td>&gt; 80%</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>11.2 Dashboards</h3>
+<pre class="diagram">+--------------------------------------------------------------+
+|                  INGESTION PIPELINE DASHBOARD                 |
+|                                                               |
+|  +---------------+  +---------------+  +---------------+     |
+|  | Queue Depth   |  | Throughput    |  | Error Rate    |     |
+|  |   [chart]     |  |  [chart]      |  |  [chart]      |     |
+|  |  1,234 msgs   |  | 5,678 rows/s  |  |  0.3%         |     |
+|  +---------------+  +---------------+  +---------------+     |
+|                                                               |
+|  +-------------------------------------------------------+   |
+|  | Per-Provider Status                                    |   |
+|  | +---------+----------+----------+----------+--------+  |   |
+|  | |Provider |  Syncing | Errors   |Rate Limit|Freshness| |   |
+|  | +---------+----------+----------+----------+--------+  |   |
+|  | |Fitbit   |  1,234   | 3        | 45%      | 2m ago | |   |
+|  | |Apple    |  5,678   | 0        | N/A      | 5m ago | |   |
+|  | |Garmin   |  890     | 1        | 60%      | 8m ago | |   |
+|  | |Whoop    |  456     | 0        | 12%      | 3m ago | |   |
+|  | |CSV      |  0       | 0        | N/A      | 2d ago | |   |
+|  | +---------+----------+----------+----------+--------+  |   |
+|  +-------------------------------------------------------+   |
+|                                                               |
+|  +-------------------------------------------------------+   |
+|  | Data Freshness Heatmap (users x metric_type)           |   |
+|  | [color-coded grid: green=fresh, yellow=stale, red=old] |   |
+|  +-------------------------------------------------------+   |
++--------------------------------------------------------------+</pre>
+
+<h3>11.3 Observability Stack</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Component</th><th>Tool</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td>Distributed tracing</td><td>OpenTelemetry &rarr; Cloud Trace</td><td>Request flow across services</td></tr>
+<tr><td>Structured logging</td><td>structlog &rarr; Cloud Logging</td><td>Searchable JSON logs with context</td></tr>
+<tr><td>Metrics</td><td>Prometheus &rarr; Cloud Monitoring</td><td>Custom metrics, dashboards, alerts</td></tr>
+<tr><td>Error tracking</td><td>Cloud Error Reporting</td><td>Automatic error grouping and alerting</td></tr>
+<tr><td>Uptime checks</td><td>Cloud Monitoring</td><td>Webhook endpoint availability</td></tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<!-- ============================================================ -->
+<!-- SECTION 12: IMPLEMENTATION ROADMAP                            -->
+<!-- ============================================================ -->
+<h2 id="section-12">12. Implementation Roadmap</h2>
+
+<h3>Phase 1: Foundation (Weeks 1-4)</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Week</th><th>Deliverables</th></tr></thead>
+<tbody>
+<tr><td>1-2</td><td>New database tables (<code>canonical_metric</code> with partitioning, <code>user_identity_map</code>, <code>oauth_token</code>, <code>sync_watermark</code>). Alembic migration scripts. Partition management function.</td></tr>
+<tr><td>3</td><td><code>BaseDeviceTransformer</code> and <code>BaseDeviceConnector</code> abstract classes. <code>FitabaseCSVTransformer</code> that writes to <code>canonical_metric</code> (dual-write alongside existing tables). Unit conversion and timezone utilities.</td></tr>
+<tr><td>4</td><td>Pub/Sub topic <code>health-data-ingest</code> setup. Ingest worker that reads from Pub/Sub, transforms, validates, and writes to <code>canonical_metric</code>. Backfill script migrating existing fact table data into canonical_metric.</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>Phase 2: Fitbit Direct API (Weeks 5-7)</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Week</th><th>Deliverables</th></tr></thead>
+<tbody>
+<tr><td>5</td><td><code>FitbitConnector</code>: OAuth 2.0 PKCE flow, token encryption with Cloud KMS, callback handlers, token refresh logic.</td></tr>
+<tr><td>6</td><td><code>FitbitTransformer</code>: Activity, sleep, heart rate, weight, SpO2, HRV transformations. Incremental sync with watermarks. Rate limit management.</td></tr>
+<tr><td>7</td><td>Fitbit Subscription API integration (webhooks) for real-time notifications. Admin portal: connector management UI. End-to-end testing with real Fitbit accounts.</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>Phase 3: Mobile Push &mdash; HealthKit and Health Connect (Weeks 8-10)</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Week</th><th>Deliverables</th></tr></thead>
+<tbody>
+<tr><td>8</td><td>Mobile push API endpoint (<code>POST /device/mobile-push/{userId}</code>). Flutter HealthKit integration (iOS) using <code>health</code> package. Background sync service.</td></tr>
+<tr><td>9</td><td>Flutter Health Connect integration (Android). Unified push mechanism for both platforms. OAuth WebView for device linking in mobile app.</td></tr>
+<tr><td>10</td><td><code>AppleHealthTransformer</code> and <code>GoogleFitTransformer</code>. Per-device timezone handling. End-to-end testing on iOS and Android devices.</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>Phase 4: Garmin + Whoop (Weeks 11-13)</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Week</th><th>Deliverables</th></tr></thead>
+<tbody>
+<tr><td>11</td><td><code>GarminConnector</code> (OAuth 1.0a for Connect API + OAuth 2.0 for Health API push). <code>GarminTransformer</code> including Body Battery and stress metrics.</td></tr>
+<tr><td>12</td><td><code>WhoopConnector</code> (OAuth 2.0 + webhooks). <code>WhoopTransformer</code> including strain/recovery scores. Device-specific extension tables populated.</td></tr>
+<tr><td>13</td><td><strong>Conflict resolution engine</strong> implemented. Multi-device deduplication tested. Primary device selection UI in mobile app. Multi-device user testing.</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>Phase 5: Scalability and Observability (Weeks 14-15)</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Week</th><th>Deliverables</th></tr></thead>
+<tbody>
+<tr><td>14</td><td>Materialized views (<code>daily_summary_mv</code>). Read replica routing for read-heavy services. Data archival pipeline (PostgreSQL &rarr; BigQuery &rarr; Cloud Storage).</td></tr>
+<tr><td>15</td><td>Monitoring dashboards (pipeline health, per-provider status, data freshness). Alerting rules configured. Data quality dashboard in admin portal. Load testing at 10K simulated users.</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>Phase 6: Migration and Cleanup (Weeks 16-17)</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Week</th><th>Deliverables</th></tr></thead>
+<tbody>
+<tr><td>16</td><td>Migrate all consumers to <code>canonical_metric</code> / <code>daily_summary_mv</code>: ML prediction service, coaching service, mobile API read endpoints, admin portal.</td></tr>
+<tr><td>17</td><td>Mark old fact tables read-only. Remove dual-write. Final validation across all services. Production rollout documentation. Performance benchmarks.</td></tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<!-- ============================================================ -->
+<!-- APPENDIX A: CONNECTOR REGISTRY                                -->
+<!-- ============================================================ -->
+<h2 id="appendix-a">Appendix A: Connector Registry</h2>
+
+<pre><span class="cm"># services/health-service/src/connectors/registry.py</span>
+
+<span class="kw">from</span> src.connectors.fitbit_connector <span class="kw">import</span> FitbitConnector
+<span class="kw">from</span> src.connectors.garmin_connector <span class="kw">import</span> GarminConnector
+<span class="kw">from</span> src.connectors.whoop_connector <span class="kw">import</span> WhoopConnector
+
+CONNECTOR_REGISTRY = {
+    <span class="st">"fitbit"</span>: FitbitConnector,
+    <span class="st">"garmin"</span>: GarminConnector,
+    <span class="st">"whoop"</span>: WhoopConnector,
+}
+
+TRANSFORMER_REGISTRY = {
+    <span class="st">"fitbit"</span>: <span class="st">"src.transformers.fitbit_transformer.FitbitTransformer"</span>,
+    <span class="st">"apple_watch"</span>: <span class="st">"src.transformers.apple_health_transformer.AppleHealthTransformer"</span>,
+    <span class="st">"garmin"</span>: <span class="st">"src.transformers.garmin_transformer.GarminTransformer"</span>,
+    <span class="st">"google_fit"</span>: <span class="st">"src.transformers.google_fit_transformer.GoogleFitTransformer"</span>,
+    <span class="st">"whoop"</span>: <span class="st">"src.transformers.whoop_transformer.WhoopTransformer"</span>,
+    <span class="st">"fitabase_csv"</span>: <span class="st">"src.transformers.fitabase_csv_transformer.FitabaseCSVTransformer"</span>,
+}</pre>
+
+<!-- ============================================================ -->
+<!-- APPENDIX B: EVENT TYPES                                       -->
+<!-- ============================================================ -->
+<h2 id="appendix-b">Appendix B: Event Types</h2>
+
+<pre><span class="cm"># shared/contracts/events/event_types.py (additions)</span>
+
+HEALTH_DEVICE_LINKED = <span class="st">"health.device.linked"</span>
+HEALTH_DEVICE_UNLINKED = <span class="st">"health.device.unlinked"</span>
+HEALTH_DATA_RECEIVED = <span class="st">"health.data.received"</span>
+HEALTH_DATA_PROCESSED = <span class="st">"health.data.processed"</span>
+HEALTH_DATA_QUALITY_ALERT = <span class="st">"health.data.quality_alert"</span>
+HEALTH_TOKEN_REFRESH_FAILED = <span class="st">"health.token.refresh_failed"</span>
+HEALTH_WEBHOOK_RECEIVED = <span class="st">"health.webhook.received"</span>
+HEALTH_SYNC_COMPLETED = <span class="st">"health.sync.completed"</span>
+HEALTH_SYNC_FAILED = <span class="st">"health.sync.failed"</span></pre>
+
+<!-- ============================================================ -->
+<!-- APPENDIX C: CONFIGURATION                                     -->
+<!-- ============================================================ -->
+<h2 id="appendix-c">Appendix C: Configuration</h2>
+
+<pre><span class="cm"># services/health-service/config/settings.py (additions)</span>
+
+<span class="cm"># Device API OAuth Credentials</span>
+FITBIT_CLIENT_ID = os.getenv(<span class="st">"FITBIT_CLIENT_ID"</span>)
+FITBIT_CLIENT_SECRET = os.getenv(<span class="st">"FITBIT_CLIENT_SECRET"</span>)
+GARMIN_CONSUMER_KEY = os.getenv(<span class="st">"GARMIN_CONSUMER_KEY"</span>)
+GARMIN_CONSUMER_SECRET = os.getenv(<span class="st">"GARMIN_CONSUMER_SECRET"</span>)
+WHOOP_CLIENT_ID = os.getenv(<span class="st">"WHOOP_CLIENT_ID"</span>)
+WHOOP_CLIENT_SECRET = os.getenv(<span class="st">"WHOOP_CLIENT_SECRET"</span>)
+
+<span class="cm"># Webhook Verification</span>
+FITBIT_SUBSCRIBER_VERIFICATION_CODE = os.getenv(<span class="st">"FITBIT_SUBSCRIBER_VERIFICATION_CODE"</span>)
+WHOOP_WEBHOOK_SECRET = os.getenv(<span class="st">"WHOOP_WEBHOOK_SECRET"</span>)
+
+<span class="cm"># Pub/Sub</span>
+PUBSUB_TOPIC_HEALTH_INGEST = os.getenv(<span class="st">"PUBSUB_TOPIC_HEALTH_INGEST"</span>, <span class="st">"health-data-ingest"</span>)
+
+<span class="cm"># Token Encryption</span>
+TOKEN_ENCRYPTION_KEY_NAME = os.getenv(
+    <span class="st">"TOKEN_ENCRYPTION_KEY"</span>,
+    <span class="st">"projects/fitness-coach/locations/global/keyRings/device-tokens/cryptoKeys/oauth-tokens"</span>
+)
+
+<span class="cm"># Sync Schedule</span>
+SYNC_INTERVAL_MINUTES = <span class="nb">int</span>(os.getenv(<span class="st">"SYNC_INTERVAL_MINUTES"</span>, <span class="st">"15"</span>))</pre>
+
+<hr>
+
+<p style="text-align:center; color:#94a3b8; font-size:0.85rem; padding:2rem 0 1rem;"><em>End of Design Document</em></p>
+
+</div><!-- /.content -->
+</div><!-- /.main -->
+</body>
+</html>

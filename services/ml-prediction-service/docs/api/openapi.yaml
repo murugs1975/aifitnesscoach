@@ -1,0 +1,993 @@
+openapi: 3.0.3
+info:
+  title: ML Prediction Service API
+  description: |
+    The ML Prediction Service provides intelligent health predictions, risk assessments,
+    and readiness scores for the AI Fitness Coach platform. This service leverages machine
+    learning models to analyze user health data and provide actionable insights.
+
+    ## Features
+    - Fatigue prediction (24-48 hours ahead)
+    - Injury risk assessment
+    - Daily readiness scoring
+    - Recovery time estimation
+    - Health anomaly detection
+
+    ## Authentication
+    All endpoints require a valid JWT token in the Authorization header.
+  version: 1.0.0
+  contact:
+    name: AI Fitness Coach Team
+    email: support@aifitnesscoach.com
+  license:
+    name: Proprietary
+    url: https://aifitnesscoach.com/license
+
+servers:
+  - url: http://localhost:8006
+    description: Local development server
+  - url: https://api.aifitnesscoach.com/ml-prediction
+    description: Production server
+
+tags:
+  - name: Predictions
+    description: ML-based health predictions and assessments
+  - name: Health
+    description: Service health and status endpoints
+  - name: Models
+    description: ML model management endpoints
+
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Service health check
+      description: Returns the health status of the ML Prediction Service
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /models/status:
+    get:
+      tags:
+        - Models
+      summary: Get ML models status
+      description: Returns the status and metadata of all loaded ML models
+      operationId: getModelsStatus
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Models status retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelsStatusResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /predict/{user_id}/fatigue:
+    get:
+      tags:
+        - Predictions
+      summary: Get fatigue prediction
+      description: |
+        Predicts user fatigue levels 24-48 hours in advance based on training load,
+        sleep patterns, and physiological markers. Uses a Gradient Boosting Regressor model.
+      operationId: predictFatigue
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - name: prediction_window
+          in: query
+          description: Prediction window in hours (24 or 48)
+          schema:
+            type: integer
+            enum: [24, 48]
+            default: 48
+        - name: include_factors
+          in: query
+          description: Include contributing factors in response
+          schema:
+            type: boolean
+            default: true
+      responses:
+        '200':
+          description: Fatigue prediction retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FatiguePredictionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/InsufficientData'
+
+  /predict/{user_id}/injury-risk:
+    get:
+      tags:
+        - Predictions
+      summary: Get injury risk assessment
+      description: |
+        Calculates injury risk scores based on training patterns, acute:chronic workload ratio,
+        biomechanical data, and historical injury data. Uses a Random Forest Classifier model.
+      operationId: predictInjuryRisk
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - name: include_recommendations
+          in: query
+          description: Include preventive recommendations in response
+          schema:
+            type: boolean
+            default: true
+      responses:
+        '200':
+          description: Injury risk assessment retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InjuryRiskResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/InsufficientData'
+
+  /predict/{user_id}/readiness:
+    get:
+      tags:
+        - Predictions
+      summary: Get daily readiness score
+      description: |
+        Generates a comprehensive daily readiness score (1-100) indicating optimal training
+        capacity. Combines HRV, sleep quality, recovery status, and subjective wellness metrics.
+        Uses an ensemble model (XGBoost + Neural Network).
+      operationId: predictReadiness
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - name: include_components
+          in: query
+          description: Include component breakdown in response
+          schema:
+            type: boolean
+            default: true
+        - name: include_suggestions
+          in: query
+          description: Include training suggestions based on readiness
+          schema:
+            type: boolean
+            default: true
+      responses:
+        '200':
+          description: Readiness score retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadinessScoreResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/InsufficientData'
+
+  /predict/{user_id}/recovery:
+    get:
+      tags:
+        - Predictions
+      summary: Get recovery time estimation
+      description: |
+        Estimates optimal recovery time based on recent workout characteristics and individual
+        recovery patterns. Uses Survival Analysis (Cox Proportional Hazards) model.
+      operationId: predictRecovery
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - name: workout_id
+          in: query
+          description: Specific workout ID to estimate recovery for (defaults to most recent)
+          schema:
+            type: string
+            format: uuid
+        - name: include_muscle_groups
+          in: query
+          description: Include muscle group specific recovery times
+          schema:
+            type: boolean
+            default: true
+      responses:
+        '200':
+          description: Recovery estimation retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryEstimationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/InsufficientData'
+
+  /predict/{user_id}/anomalies:
+    get:
+      tags:
+        - Predictions
+      summary: Get health anomaly detection
+      description: |
+        Identifies unusual patterns in health metrics that may indicate health issues,
+        illness, overtraining, or equipment malfunction. Uses Isolation Forest and
+        LSTM Autoencoder models.
+      operationId: detectAnomalies
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - name: lookback_days
+          in: query
+          description: Number of days to analyze for anomalies
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 30
+            default: 7
+        - name: severity_threshold
+          in: query
+          description: Minimum severity level to include
+          schema:
+            type: string
+            enum: [low, medium, high]
+            default: low
+      responses:
+        '200':
+          description: Anomaly detection results retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnomalyDetectionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/InsufficientData'
+
+  /predict/{user_id}/all:
+    get:
+      tags:
+        - Predictions
+      summary: Get all predictions combined
+      description: |
+        Returns all available predictions for a user in a single response, including
+        fatigue prediction, injury risk, readiness score, recovery estimation, and
+        anomaly detection results.
+      operationId: getAllPredictions
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - name: include_details
+          in: query
+          description: Include detailed breakdowns for all predictions
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: All predictions retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AllPredictionsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/InsufficientData'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from the authentication service
+
+  parameters:
+    UserId:
+      name: user_id
+      in: path
+      required: true
+      description: Unique identifier of the user
+      schema:
+        type: string
+        format: uuid
+        example: "123e4567-e89b-12d3-a456-426614174000"
+
+  responses:
+    BadRequest:
+      description: Bad request - Invalid parameters
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: "bad_request"
+            message: "Invalid prediction_window value. Must be 24 or 48."
+            timestamp: "2024-01-15T10:30:00Z"
+
+    Unauthorized:
+      description: Unauthorized - Invalid or missing authentication
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: "unauthorized"
+            message: "Invalid or expired authentication token"
+            timestamp: "2024-01-15T10:30:00Z"
+
+    NotFound:
+      description: Not found - User or resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: "not_found"
+            message: "User not found"
+            timestamp: "2024-01-15T10:30:00Z"
+
+    InsufficientData:
+      description: Unprocessable Entity - Insufficient data for prediction
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/InsufficientDataError'
+          example:
+            error: "insufficient_data"
+            message: "Not enough historical data for accurate prediction"
+            required_data:
+              - metric: "training_sessions"
+                required: 14
+                available: 5
+              - metric: "sleep_records"
+                required: 7
+                available: 3
+            timestamp: "2024-01-15T10:30:00Z"
+
+  schemas:
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - timestamp
+      properties:
+        status:
+          type: string
+          enum: [healthy, degraded, unhealthy]
+          example: "healthy"
+        timestamp:
+          type: string
+          format: date-time
+          example: "2024-01-15T10:30:00Z"
+        version:
+          type: string
+          example: "1.0.0"
+        models_loaded:
+          type: boolean
+          example: true
+
+    ModelsStatusResponse:
+      type: object
+      required:
+        - models
+        - timestamp
+      properties:
+        models:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModelStatus'
+        timestamp:
+          type: string
+          format: date-time
+
+    ModelStatus:
+      type: object
+      required:
+        - name
+        - version
+        - status
+      properties:
+        name:
+          type: string
+          example: "fatigue_predictor"
+        version:
+          type: string
+          example: "2.1.0"
+        status:
+          type: string
+          enum: [loaded, loading, error]
+          example: "loaded"
+        last_trained:
+          type: string
+          format: date-time
+          example: "2024-01-10T00:00:00Z"
+        accuracy_metrics:
+          type: object
+          additionalProperties:
+            type: number
+          example:
+            mae: 7.2
+            rmse: 10.5
+            r_squared: 0.78
+
+    FatiguePredictionResponse:
+      type: object
+      required:
+        - user_id
+        - prediction
+        - timestamp
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        prediction:
+          $ref: '#/components/schemas/FatigueScore'
+        model_version:
+          type: string
+          example: "2.1.0"
+        timestamp:
+          type: string
+          format: date-time
+
+    FatigueScore:
+      type: object
+      required:
+        - fatigue_score
+        - confidence_interval
+        - prediction_window_hours
+      properties:
+        fatigue_score:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Predicted fatigue score (0 = no fatigue, 100 = extreme fatigue)
+          example: 65
+        confidence_interval:
+          type: array
+          items:
+            type: integer
+          minItems: 2
+          maxItems: 2
+          description: 95% confidence interval [lower, upper]
+          example: [58, 72]
+        trend:
+          type: string
+          enum: [decreasing, stable, increasing]
+          description: Fatigue trend direction
+          example: "increasing"
+        prediction_window_hours:
+          type: integer
+          enum: [24, 48]
+          example: 48
+        contributing_factors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContributingFactor'
+
+    ContributingFactor:
+      type: object
+      required:
+        - factor
+        - impact
+      properties:
+        factor:
+          type: string
+          description: Name of the contributing factor
+          example: "high_training_load"
+        impact:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          description: Relative impact on prediction (0-1)
+          example: 0.35
+
+    InjuryRiskResponse:
+      type: object
+      required:
+        - user_id
+        - assessment
+        - timestamp
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        assessment:
+          $ref: '#/components/schemas/InjuryRiskAssessment'
+        model_version:
+          type: string
+          example: "1.5.0"
+        timestamp:
+          type: string
+          format: date-time
+
+    InjuryRiskAssessment:
+      type: object
+      required:
+        - risk_level
+        - risk_score
+        - probability_scores
+      properties:
+        risk_level:
+          type: string
+          enum: [low, medium, high]
+          description: Overall risk category
+          example: "medium"
+        risk_score:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          description: Numerical risk score
+          example: 0.62
+        probability_scores:
+          type: object
+          required:
+            - low
+            - medium
+            - high
+          properties:
+            low:
+              type: number
+              format: float
+              example: 0.25
+            medium:
+              type: number
+              format: float
+              example: 0.62
+            high:
+              type: number
+              format: float
+              example: 0.13
+        acwr:
+          type: number
+          format: float
+          description: Acute:Chronic Workload Ratio
+          example: 1.42
+        risk_factors:
+          type: array
+          items:
+            $ref: '#/components/schemas/RiskFactor'
+        recommendations:
+          type: array
+          items:
+            type: string
+          example:
+            - "Reduce training intensity by 20% this week"
+            - "Focus on hamstring flexibility and strengthening"
+
+    RiskFactor:
+      type: object
+      required:
+        - factor
+        - severity
+      properties:
+        factor:
+          type: string
+          example: "rapid_load_increase"
+        severity:
+          type: string
+          enum: [low, medium, high]
+          example: "high"
+
+    ReadinessScoreResponse:
+      type: object
+      required:
+        - user_id
+        - readiness
+        - timestamp
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        readiness:
+          $ref: '#/components/schemas/ReadinessScore'
+        model_version:
+          type: string
+          example: "3.0.0"
+        timestamp:
+          type: string
+          format: date-time
+
+    ReadinessScore:
+      type: object
+      required:
+        - readiness_score
+        - category
+      properties:
+        readiness_score:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: Overall readiness score
+          example: 78
+        category:
+          type: string
+          enum: [rest, low, moderate, good, peak]
+          description: Readiness category
+          example: "good"
+        components:
+          type: object
+          properties:
+            hrv_component:
+              $ref: '#/components/schemas/ReadinessComponent'
+            sleep_component:
+              $ref: '#/components/schemas/ReadinessComponent'
+            recovery_component:
+              $ref: '#/components/schemas/ReadinessComponent'
+            training_load_component:
+              $ref: '#/components/schemas/ReadinessComponent'
+            subjective_component:
+              $ref: '#/components/schemas/ReadinessComponent'
+        trend:
+          type: string
+          enum: [declining, stable, improving]
+          example: "stable"
+        recommendation:
+          type: string
+          example: "Good day for moderate-intensity training"
+        suggested_intensity:
+          type: string
+          enum: [rest, light, moderate, high, peak]
+          example: "moderate"
+        suggested_duration_minutes:
+          type: integer
+          minimum: 0
+          example: 60
+
+    ReadinessComponent:
+      type: object
+      required:
+        - score
+        - weight
+      properties:
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 82
+        weight:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          example: 0.25
+
+    RecoveryEstimationResponse:
+      type: object
+      required:
+        - user_id
+        - recovery
+        - timestamp
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        workout_id:
+          type: string
+          format: uuid
+          description: The workout this recovery estimation is for
+        recovery:
+          $ref: '#/components/schemas/RecoveryEstimation'
+        model_version:
+          type: string
+          example: "1.2.0"
+        timestamp:
+          type: string
+          format: date-time
+
+    RecoveryEstimation:
+      type: object
+      required:
+        - estimated_recovery_hours
+        - confidence_interval
+        - ready_for_training
+      properties:
+        estimated_recovery_hours:
+          type: integer
+          minimum: 0
+          description: Estimated hours until full recovery
+          example: 36
+        confidence_interval:
+          type: array
+          items:
+            type: integer
+          minItems: 2
+          maxItems: 2
+          description: 95% confidence interval [lower, upper]
+          example: [28, 44]
+        muscle_group_recovery:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/MuscleGroupRecovery'
+          example:
+            quadriceps:
+              hours: 48
+              status: "recovering"
+            hamstrings:
+              hours: 36
+              status: "recovering"
+        ready_for_training:
+          type: string
+          format: date-time
+          description: Estimated timestamp when ready for training
+          example: "2024-01-16T08:00:00Z"
+        factors_affecting_recovery:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecoveryFactor'
+
+    MuscleGroupRecovery:
+      type: object
+      required:
+        - hours
+        - status
+      properties:
+        hours:
+          type: integer
+          minimum: 0
+          example: 48
+        status:
+          type: string
+          enum: [recovered, recovering, fatigued]
+          example: "recovering"
+
+    RecoveryFactor:
+      type: object
+      required:
+        - factor
+        - impact
+      properties:
+        factor:
+          type: string
+          example: "high_intensity_session"
+        impact:
+          type: string
+          description: Impact description (e.g., "+8 hours", "-4 hours")
+          example: "+8 hours"
+
+    AnomalyDetectionResponse:
+      type: object
+      required:
+        - user_id
+        - detection
+        - timestamp
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        detection:
+          $ref: '#/components/schemas/AnomalyDetection'
+        model_version:
+          type: string
+          example: "2.0.0"
+        timestamp:
+          type: string
+          format: date-time
+
+    AnomalyDetection:
+      type: object
+      required:
+        - anomalies_detected
+        - anomaly_count
+        - overall_health_status
+      properties:
+        anomalies_detected:
+          type: boolean
+          example: true
+        anomaly_count:
+          type: integer
+          minimum: 0
+          example: 2
+        anomalies:
+          type: array
+          items:
+            $ref: '#/components/schemas/Anomaly'
+        overall_health_status:
+          type: string
+          enum: [normal, attention_needed, concern, critical]
+          example: "attention_needed"
+
+    Anomaly:
+      type: object
+      required:
+        - id
+        - type
+        - metric
+        - severity
+        - confidence
+      properties:
+        id:
+          type: string
+          example: "anom_001"
+        type:
+          type: string
+          enum: [point, contextual, collective]
+          description: Type of anomaly detected
+          example: "contextual"
+        metric:
+          type: string
+          description: The metric where anomaly was detected
+          example: "resting_heart_rate"
+        severity:
+          type: string
+          enum: [low, medium, high]
+          example: "medium"
+        detected_value:
+          type: number
+          description: The anomalous value detected
+          example: 72
+        expected_range:
+          type: array
+          items:
+            type: number
+          minItems: 2
+          maxItems: 2
+          description: Expected normal range [min, max]
+          example: [58, 65]
+        pattern:
+          type: string
+          description: Pattern description for collective anomalies
+          example: "declining_5_days"
+        confidence:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          description: Confidence level of the detection
+          example: 0.87
+        possible_causes:
+          type: array
+          items:
+            type: string
+          example:
+            - "Dehydration"
+            - "Early illness"
+            - "Accumulated fatigue"
+        recommended_action:
+          type: string
+          example: "Monitor for 24-48 hours, ensure hydration"
+
+    AllPredictionsResponse:
+      type: object
+      required:
+        - user_id
+        - predictions
+        - timestamp
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        predictions:
+          type: object
+          properties:
+            fatigue:
+              $ref: '#/components/schemas/FatigueScore'
+            injury_risk:
+              $ref: '#/components/schemas/InjuryRiskAssessment'
+            readiness:
+              $ref: '#/components/schemas/ReadinessScore'
+            recovery:
+              $ref: '#/components/schemas/RecoveryEstimation'
+            anomalies:
+              $ref: '#/components/schemas/AnomalyDetection'
+        summary:
+          $ref: '#/components/schemas/PredictionsSummary'
+        timestamp:
+          type: string
+          format: date-time
+
+    PredictionsSummary:
+      type: object
+      properties:
+        overall_status:
+          type: string
+          enum: [excellent, good, moderate, caution, rest]
+          description: Overall health and training status
+          example: "good"
+        primary_recommendation:
+          type: string
+          description: Main recommendation based on all predictions
+          example: "Moderate training day - focus on technique work"
+        alerts:
+          type: array
+          items:
+            type: string
+          description: Any alerts requiring attention
+          example:
+            - "Elevated injury risk due to rapid load increase"
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+        - message
+        - timestamp
+      properties:
+        error:
+          type: string
+          description: Error code
+          example: "bad_request"
+        message:
+          type: string
+          description: Human-readable error message
+          example: "Invalid parameter value"
+        timestamp:
+          type: string
+          format: date-time
+          example: "2024-01-15T10:30:00Z"
+
+    InsufficientDataError:
+      type: object
+      required:
+        - error
+        - message
+        - required_data
+        - timestamp
+      properties:
+        error:
+          type: string
+          example: "insufficient_data"
+        message:
+          type: string
+          example: "Not enough historical data for accurate prediction"
+        required_data:
+          type: array
+          items:
+            type: object
+            properties:
+              metric:
+                type: string
+                example: "training_sessions"
+              required:
+                type: integer
+                example: 14
+              available:
+                type: integer
+                example: 5
+        timestamp:
+          type: string
+          format: date-time
+
+security:
+  - bearerAuth: []

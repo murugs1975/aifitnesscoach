@@ -1,0 +1,18 @@
+services:
+  voice-service:
+    build:
+      context: ../..
+      dockerfile: services/voice-service/Dockerfile
+    container_name: voice-service
+    ports:
+      - "8005:8005"
+    env_file:
+      - .env.local
+    volumes:
+      - ../../config/gcp-credentials.json:/app/config/gcp-credentials.json:ro
+    networks:
+      - ai-fitness-network
+
+networks:
+  ai-fitness-network:
+    external: true

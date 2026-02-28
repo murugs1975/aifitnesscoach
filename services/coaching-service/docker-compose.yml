@@ -1,0 +1,18 @@
+services:
+  coaching-service:
+    build:
+      context: ../..
+      dockerfile: services/coaching-service/Dockerfile
+    container_name: coaching-service
+    ports:
+      - "8003:8003"
+    env_file:
+      - .env.local
+    volumes:
+      - ../../config/gcp-credentials.json:/app/config/gcp-credentials.json:ro
+    networks:
+      - ai-fitness-network
+
+networks:
+  ai-fitness-network:
+    external: true

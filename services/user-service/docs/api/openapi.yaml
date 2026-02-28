@@ -1,0 +1,630 @@
+openapi: 3.0.3
+info:
+  title: User Service API
+  description: |
+    User management microservice for AI Fitness Coach platform.
+
+    ## Authentication
+    All endpoints require a valid Firebase JWT token in the Authorization header.
+
+    ```
+    Authorization: Bearer <firebase_jwt_token>
+    ```
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: api-support@yourdomain.com
+
+servers:
+  - url: http://localhost:8001
+    description: Local development
+  - url: https://user-service-{hash}-uc.a.run.app
+    description: Cloud Run (replace {hash} with actual deployment hash)
+
+tags:
+  - name: Users
+    description: User profile operations
+  - name: Preferences
+    description: User preferences management
+  - name: Devices
+    description: Wearable device management
+  - name: Health
+    description: Service health checks
+
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Health check
+      description: Returns service health status
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /users:
+    post:
+      tags:
+        - Users
+      summary: Create user profile
+      description: Creates a new user profile after Firebase Auth registration
+      operationId: createUser
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        '201':
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: User already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /users/{userId}:
+    get:
+      tags:
+        - Users
+      summary: Get user profile
+      description: Retrieves user profile by ID
+      operationId: getUser
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: User profile retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags:
+        - Users
+      summary: Update user profile
+      description: Updates user profile fields
+      operationId: updateUser
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+      responses:
+        '200':
+          description: User updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags:
+        - Users
+      summary: Delete user account
+      description: Soft deletes user account and schedules data purge
+      operationId: deleteUser
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '204':
+          description: User deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /users/{userId}/preferences:
+    get:
+      tags:
+        - Preferences
+      summary: Get user preferences
+      description: Retrieves user preferences including notifications and privacy settings
+      operationId: getPreferences
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Preferences retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPreferences'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags:
+        - Preferences
+      summary: Update user preferences
+      description: Updates user preferences
+      operationId: updatePreferences
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePreferencesRequest'
+      responses:
+        '200':
+          description: Preferences updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPreferences'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /users/{userId}/devices:
+    get:
+      tags:
+        - Devices
+      summary: List connected devices
+      description: Returns all wearable devices connected to user account
+      operationId: listDevices
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Devices listed
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConnectedDevice'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+    post:
+      tags:
+        - Devices
+      summary: Link new device
+      description: Links a new wearable device using OAuth authorization code
+      operationId: linkDevice
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkDeviceRequest'
+      responses:
+        '201':
+          description: Device linked successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectedDevice'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /users/{userId}/devices/{deviceId}:
+    delete:
+      tags:
+        - Devices
+      summary: Unlink device
+      description: Unlinks a wearable device from user account
+      operationId: unlinkDevice
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/DeviceId'
+      responses:
+        '204':
+          description: Device unlinked successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /users/{userId}/export:
+    post:
+      tags:
+        - Users
+      summary: Request data export
+      description: Initiates GDPR-compliant data export for user
+      operationId: requestExport
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '202':
+          description: Export request accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Firebase JWT token
+
+  parameters:
+    UserId:
+      name: userId
+      in: path
+      required: true
+      description: User ID (Firebase UID)
+      schema:
+        type: string
+        example: "abc123xyz"
+
+    DeviceId:
+      name: deviceId
+      in: path
+      required: true
+      description: Device ID
+      schema:
+        type: string
+        example: "device_456"
+
+  schemas:
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [healthy, unhealthy]
+        timestamp:
+          type: string
+          format: date-time
+        version:
+          type: string
+      required:
+        - status
+        - timestamp
+
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Firebase UID
+        email:
+          type: string
+          format: email
+        displayName:
+          type: string
+        photoUrl:
+          type: string
+          format: uri
+        dateOfBirth:
+          type: string
+          format: date
+        gender:
+          type: string
+          enum: [male, female, other, prefer_not_to_say]
+        height:
+          type: number
+          description: Height in centimeters
+        weight:
+          type: number
+          description: Weight in kilograms
+        fitnessLevel:
+          type: string
+          enum: [beginner, intermediate, advanced]
+        fitnessGoals:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        isActive:
+          type: boolean
+      required:
+        - id
+        - email
+        - displayName
+        - fitnessLevel
+        - createdAt
+        - updatedAt
+        - isActive
+
+    CreateUserRequest:
+      type: object
+      properties:
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        fitnessLevel:
+          type: string
+          enum: [beginner, intermediate, advanced]
+          default: beginner
+        fitnessGoals:
+          type: array
+          items:
+            type: string
+      required:
+        - displayName
+
+    UpdateUserRequest:
+      type: object
+      properties:
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        photoUrl:
+          type: string
+          format: uri
+        dateOfBirth:
+          type: string
+          format: date
+        gender:
+          type: string
+          enum: [male, female, other, prefer_not_to_say]
+        height:
+          type: number
+          minimum: 50
+          maximum: 300
+        weight:
+          type: number
+          minimum: 20
+          maximum: 500
+        fitnessLevel:
+          type: string
+          enum: [beginner, intermediate, advanced]
+        fitnessGoals:
+          type: array
+          items:
+            type: string
+
+    UserPreferences:
+      type: object
+      properties:
+        userId:
+          type: string
+        notifications:
+          type: object
+          properties:
+            pushEnabled:
+              type: boolean
+            emailEnabled:
+              type: boolean
+            workoutReminders:
+              type: boolean
+            mealReminders:
+              type: boolean
+            weeklyReport:
+              type: boolean
+        privacy:
+          type: object
+          properties:
+            shareProgress:
+              type: boolean
+            allowAnalytics:
+              type: boolean
+        display:
+          type: object
+          properties:
+            units:
+              type: string
+              enum: [metric, imperial]
+            timezone:
+              type: string
+            language:
+              type: string
+        updatedAt:
+          type: string
+          format: date-time
+
+    UpdatePreferencesRequest:
+      type: object
+      properties:
+        notifications:
+          type: object
+          properties:
+            pushEnabled:
+              type: boolean
+            emailEnabled:
+              type: boolean
+            workoutReminders:
+              type: boolean
+            mealReminders:
+              type: boolean
+            weeklyReport:
+              type: boolean
+        privacy:
+          type: object
+          properties:
+            shareProgress:
+              type: boolean
+            allowAnalytics:
+              type: boolean
+        display:
+          type: object
+          properties:
+            units:
+              type: string
+              enum: [metric, imperial]
+            timezone:
+              type: string
+            language:
+              type: string
+
+    ConnectedDevice:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        provider:
+          type: string
+          enum: [fitbit, apple_health, google_fit]
+        providerUserId:
+          type: string
+        scopes:
+          type: array
+          items:
+            type: string
+        lastSyncAt:
+          type: string
+          format: date-time
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    LinkDeviceRequest:
+      type: object
+      properties:
+        provider:
+          type: string
+          enum: [fitbit, apple_health, google_fit]
+        authorizationCode:
+          type: string
+          description: OAuth authorization code from provider
+        redirectUri:
+          type: string
+          format: uri
+      required:
+        - provider
+        - authorizationCode
+
+    ExportResponse:
+      type: object
+      properties:
+        exportId:
+          type: string
+        status:
+          type: string
+          enum: [pending, processing, completed, failed]
+        requestedAt:
+          type: string
+          format: date-time
+        estimatedCompletionAt:
+          type: string
+          format: date-time
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+          required:
+            - code
+            - message
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    Forbidden:
+      description: Access denied
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

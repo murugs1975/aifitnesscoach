@@ -1,0 +1,695 @@
+# =============================================================================
+# AI Fitness Coach - CI/CD Pipeline
+# =============================================================================
+# Single environment. Triggers:
+#   - Push to main   -> test + terraform apply + build + deploy
+#   - PR to main     -> test + terraform plan (no apply/deploy)
+#
+# Pipeline phases:
+#   1. detect-changes        -> determines which components changed
+#   2. test-*                -> lint + unit tests (parallel per component)
+#   3. terraform-foundation  -> shared infra (if foundation/** changed)
+#   4. terraform-services    -> Cloud Run configs (if services TF changed)
+#   5. deploy-phase-1..4     -> build + push + deploy (dependency-ordered)
+#   6. deploy-frontends      -> Firebase Hosting for ai-fitness-coach
+#
+# Required GitHub Secrets:
+#   GCP_PROJECT_ID            - GCP project ID
+#   GCP_CREDENTIALS           - Service account JSON key for GCP auth
+#   DATABASE_URL              - PostgreSQL connection string (for Alembic migrations)
+#   DATABASE_PASSWORD         - Cloud SQL PostgreSQL password
+#   GEMINI_API_KEY            - Gemini API key (for coaching-service LLM)
+#   SETTINGS_ENCRYPTION_KEY   - Encryption key for admin-service settings
+#   INTERNAL_SERVICE_TOKEN    - Service-to-service auth token
+#   FIREBASE_API_KEY          - Firebase API key (for ai-fitness-coach build)
+#   FIREBASE_AUTH_DOMAIN      - Firebase auth domain (for ai-fitness-coach build)
+#   API_BASE_URL              - Production API gateway URL (for ai-fitness-coach build)
+# =============================================================================
+
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  GCP_REGION: us-central1
+  PYTHON_VERSION: "3.11"
+  NODE_VERSION: "20"
+  FLUTTER_VERSION: "3.19.0"
+
+jobs:
+  # ============================================
+  # Detect Changes
+  # ============================================
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      user-service: ${{ steps.filter.outputs.user-service }}
+      health-service: ${{ steps.filter.outputs.health-service }}
+      coaching-service: ${{ steps.filter.outputs.coaching-service }}
+      chat-service: ${{ steps.filter.outputs.chat-service }}
+      voice-service: ${{ steps.filter.outputs.voice-service }}
+      ml-prediction-service: ${{ steps.filter.outputs.ml-prediction-service }}
+      knowledge-service: ${{ steps.filter.outputs.knowledge-service }}
+      admin-service: ${{ steps.filter.outputs.admin-service }}
+      notification-function: ${{ steps.filter.outputs.notification-function }}
+      analytics-function: ${{ steps.filter.outputs.analytics-function }}
+      mobile-app: ${{ steps.filter.outputs.mobile-app }}
+      ai-fitness-coach: ${{ steps.filter.outputs.ai-fitness-coach }}
+      rules-service: ${{ steps.filter.outputs.rules-service }}
+      api-gateway: ${{ steps.filter.outputs.api-gateway }}
+      tf-foundation: ${{ steps.filter.outputs.tf-foundation }}
+      tf-services: ${{ steps.filter.outputs.tf-services }}
+      any-service: ${{ steps.any-service.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            shared-db:
+              - 'shared/libraries/db/**'
+            user-service:
+              - 'services/user-service/**'
+              - 'shared/libraries/db/**'
+            health-service:
+              - 'services/health-service/**'
+              - 'shared/libraries/db/**'
+            coaching-service:
+              - 'services/coaching-service/**'
+              - 'shared/libraries/db/**'
+            chat-service:
+              - 'services/chat-service/**'
+              - 'shared/libraries/db/**'
+            voice-service:
+              - 'services/voice-service/**'
+            ml-prediction-service:
+              - 'services/ml-prediction-service/**'
+              - 'shared/libraries/db/**'
+            knowledge-service:
+              - 'services/knowledge-service/**'
+              - 'shared/libraries/db/**'
+            admin-service:
+              - 'services/admin-service/**'
+              - 'shared/libraries/db/**'
+            notification-function:
+              - 'functions/notification-function/**'
+            analytics-function:
+              - 'functions/analytics-function/**'
+            mobile-app:
+              - 'apps/mobile-app/**'
+            ai-fitness-coach:
+              - 'apps/ai-fitness-coach/**'
+            rules-service:
+              - 'services/rules-service/**'
+              - 'shared/libraries/db/**'
+            api-gateway:
+              - 'infrastructure/gateway/**'
+            tf-foundation:
+              - 'infrastructure/terraform/foundation/**'
+              - 'infrastructure/terraform/modules/**'
+            tf-services:
+              - 'infrastructure/terraform/services/**'
+              - 'infrastructure/terraform/modules/cloud-run/**'
+
+      - name: Check if any backend service changed
+        id: any-service
+        run: |
+          if [[ "${{ steps.filter.outputs.user-service }}" == "true" || \
+                "${{ steps.filter.outputs.health-service }}" == "true" || \
+                "${{ steps.filter.outputs.coaching-service }}" == "true" || \
+                "${{ steps.filter.outputs.chat-service }}" == "true" || \
+                "${{ steps.filter.outputs.voice-service }}" == "true" || \
+                "${{ steps.filter.outputs.ml-prediction-service }}" == "true" || \
+                "${{ steps.filter.outputs.knowledge-service }}" == "true" || \
+                "${{ steps.filter.outputs.admin-service }}" == "true" || \
+                "${{ steps.filter.outputs.rules-service }}" == "true" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # ============================================
+  # Backend Services - Test (parallel matrix)
+  # ============================================
+  test-backend-services:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.any-service == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service:
+          - user-service
+          - health-service
+          - coaching-service
+          - chat-service
+          - voice-service
+          - ml-prediction-service
+          - knowledge-service
+          - admin-service
+          - rules-service
+    steps:
+      - uses: actions/checkout@v4
+        if: needs.detect-changes.outputs[matrix.service] == 'true'
+
+      - name: Set up Python
+        if: needs.detect-changes.outputs[matrix.service] == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        if: needs.detect-changes.outputs[matrix.service] == 'true'
+        working-directory: services/${{ matrix.service }}
+        run: |
+          pip install -r requirements.txt
+          pip install pytest pytest-cov
+
+      - name: Run linting
+        if: needs.detect-changes.outputs[matrix.service] == 'true'
+        working-directory: services/${{ matrix.service }}
+        run: |
+          pip install ruff
+          ruff check src/
+
+      - name: Run tests
+        if: needs.detect-changes.outputs[matrix.service] == 'true'
+        working-directory: services/${{ matrix.service }}
+        run: pytest tests/ --cov=src --cov-report=xml
+
+      - name: Upload coverage
+        if: needs.detect-changes.outputs[matrix.service] == 'true'
+        uses: codecov/codecov-action@v4
+        with:
+          files: services/${{ matrix.service }}/coverage.xml
+          flags: ${{ matrix.service }}
+
+  # ============================================
+  # Frontend Apps - Test & Build
+  # ============================================
+  test-ai-fitness-coach:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.ai-fitness-coach == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: apps/ai-fitness-coach/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/ai-fitness-coach
+        run: npm ci
+
+      - name: Run linting
+        working-directory: apps/ai-fitness-coach
+        run: npm run lint
+
+      - name: Run tests
+        working-directory: apps/ai-fitness-coach
+        run: npm test -- --coverage
+
+      - name: Build
+        working-directory: apps/ai-fitness-coach
+        run: npm run build
+
+  test-mobile-app:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.mobile-app == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+
+      - name: Install dependencies
+        working-directory: apps/mobile-app
+        run: flutter pub get
+
+      - name: Run analyzer
+        working-directory: apps/mobile-app
+        run: flutter analyze
+
+      - name: Run tests
+        working-directory: apps/mobile-app
+        run: flutter test --coverage
+
+  # ============================================
+  # Terraform Foundation — Layer 1
+  # ============================================
+  terraform-foundation:
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.tf-foundation == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_CREDENTIALS }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.5"
+
+      - name: Terraform Init
+        working-directory: infrastructure/terraform/foundation
+        run: terraform init -backend-config="bucket=${{ secrets.GCP_PROJECT_ID }}-terraform-state"
+
+      - name: Generate terraform.tfvars
+        working-directory: infrastructure/terraform
+        run: |
+          cat > terraform.tfvars <<EOF
+          project_id              = "${{ secrets.GCP_PROJECT_ID }}"
+          region                  = "${{ env.GCP_REGION }}"
+          db_tier                 = "db-f1-micro"
+          db_password             = "${{ secrets.DATABASE_PASSWORD }}"
+          gemini_api_key          = "${{ secrets.GEMINI_API_KEY }}"
+          settings_encryption_key = "${{ secrets.SETTINGS_ENCRYPTION_KEY }}"
+          internal_service_token  = "${{ secrets.INTERNAL_SERVICE_TOKEN }}"
+          EOF
+
+      - name: Terraform Plan
+        working-directory: infrastructure/terraform/foundation
+        run: terraform plan -var-file="../terraform.tfvars" -out=tfplan
+
+      - name: Terraform Apply
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        working-directory: infrastructure/terraform/foundation
+        run: terraform apply -auto-approve tfplan
+
+  # ============================================
+  # Terraform Services — Layer 2
+  # ============================================
+  terraform-services:
+    needs: [detect-changes, terraform-foundation]
+    if: |
+      always() &&
+      needs.detect-changes.outputs.tf-services == 'true' &&
+      (needs.terraform-foundation.result == 'success' || needs.terraform-foundation.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_CREDENTIALS }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.5"
+
+      - name: Terraform Init
+        working-directory: infrastructure/terraform/services
+        run: terraform init -backend-config="bucket=${{ secrets.GCP_PROJECT_ID }}-terraform-state"
+
+      - name: Generate terraform.tfvars
+        working-directory: infrastructure/terraform
+        run: |
+          cat > terraform.tfvars <<EOF
+          project_id              = "${{ secrets.GCP_PROJECT_ID }}"
+          region                  = "${{ env.GCP_REGION }}"
+          db_tier                 = "db-f1-micro"
+          db_password             = "${{ secrets.DATABASE_PASSWORD }}"
+          gemini_api_key          = "${{ secrets.GEMINI_API_KEY }}"
+          settings_encryption_key = "${{ secrets.SETTINGS_ENCRYPTION_KEY }}"
+          internal_service_token  = "${{ secrets.INTERNAL_SERVICE_TOKEN }}"
+          EOF
+
+      - name: Terraform Plan
+        working-directory: infrastructure/terraform/services
+        run: terraform plan -var-file="../terraform.tfvars" -out=tfplan
+
+      - name: Terraform Apply
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        working-directory: infrastructure/terraform/services
+        run: terraform apply -auto-approve tfplan
+
+  # ============================================
+  # Deploy Phase 1 — No inter-service deps
+  # user-service, health-service, ml-prediction-service, knowledge-service
+  # ============================================
+  deploy-phase1:
+    if: |
+      always() &&
+      github.ref == 'refs/heads/main' && github.event_name == 'push' &&
+      needs.detect-changes.outputs.any-service == 'true' &&
+      (needs.test-backend-services.result == 'success' || needs.test-backend-services.result == 'skipped') &&
+      (needs.terraform-foundation.result == 'success' || needs.terraform-foundation.result == 'skipped') &&
+      (needs.terraform-services.result == 'success' || needs.terraform-services.result == 'skipped')
+    needs: [test-backend-services, detect-changes, terraform-foundation, terraform-services]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_CREDENTIALS }}
+
+      - name: Setup Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker
+        run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
+
+      - name: Run database migrations (Alembic)
+        run: |
+          pip install sqlalchemy[asyncio] asyncpg alembic
+          cd shared/libraries/db && alembic upgrade head
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      - name: Deploy user-service
+        if: needs.detect-changes.outputs.user-service == 'true'
+        run: |
+          IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/services/user-service:${{ github.sha }}"
+          docker build -f services/user-service/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+          gcloud run deploy user-service \
+            --image="$IMAGE" \
+            --region=${{ env.GCP_REGION }} \
+            --project=${{ secrets.GCP_PROJECT_ID }} \
+            --quiet
+
+      - name: Deploy health-service
+        if: needs.detect-changes.outputs.health-service == 'true'
+        run: |
+          IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/services/health-service:${{ github.sha }}"
+          docker build -f services/health-service/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+          gcloud run deploy health-service \
+            --image="$IMAGE" \
+            --region=${{ env.GCP_REGION }} \
+            --project=${{ secrets.GCP_PROJECT_ID }} \
+            --quiet
+
+      - name: Deploy ml-prediction-service
+        if: needs.detect-changes.outputs.ml-prediction-service == 'true'
+        run: |
+          IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/services/ml-prediction-service:${{ github.sha }}"
+          docker build -f services/ml-prediction-service/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+          gcloud run deploy ml-prediction-service \
+            --image="$IMAGE" \
+            --region=${{ env.GCP_REGION }} \
+            --project=${{ secrets.GCP_PROJECT_ID }} \
+            --quiet
+
+      - name: Deploy knowledge-service
+        if: needs.detect-changes.outputs.knowledge-service == 'true'
+        run: |
+          IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/services/knowledge-service:${{ github.sha }}"
+          docker build -f services/knowledge-service/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+          gcloud run deploy knowledge-service \
+            --image="$IMAGE" \
+            --region=${{ env.GCP_REGION }} \
+            --project=${{ secrets.GCP_PROJECT_ID }} \
+            --quiet
+
+      - name: Deploy rules-service
+        if: needs.detect-changes.outputs.rules-service == 'true'
+        run: |
+          IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/services/rules-service:${{ github.sha }}"
+          docker build -f services/rules-service/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+          gcloud run deploy rules-service \
+            --image="$IMAGE" \
+            --region=${{ env.GCP_REGION }} \
+            --project=${{ secrets.GCP_PROJECT_ID }} \
+            --quiet
+
+  # ============================================
+  # Deploy Phase 2 — Depends on Phase 1 URLs
+  # coaching-service (→ ml-prediction, knowledge)
+  # admin-service (→ knowledge, user)
+  # ============================================
+  deploy-phase2:
+    if: |
+      always() &&
+      github.ref == 'refs/heads/main' && github.event_name == 'push' &&
+      (needs.deploy-phase1.result == 'success' || needs.deploy-phase1.result == 'skipped')
+    needs: [deploy-phase1, detect-changes]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_CREDENTIALS }}
+
+      - name: Setup Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker
+        run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
+
+      - name: Deploy coaching-service
+        if: needs.detect-changes.outputs.coaching-service == 'true'
+        run: |
+          IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/services/coaching-service:${{ github.sha }}"
+          docker build -f services/coaching-service/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+          gcloud run deploy coaching-service \
+            --image="$IMAGE" \
+            --region=${{ env.GCP_REGION }} \
+            --project=${{ secrets.GCP_PROJECT_ID }} \
+            --quiet
+
+      - name: Deploy admin-service
+        if: needs.detect-changes.outputs.admin-service == 'true'
+        run: |
+          IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/services/admin-service:${{ github.sha }}"
+          docker build -f services/admin-service/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+          gcloud run deploy admin-service \
+            --image="$IMAGE" \
+            --region=${{ env.GCP_REGION }} \
+            --project=${{ secrets.GCP_PROJECT_ID }} \
+            --quiet
+
+  # ============================================
+  # Deploy Phase 3 — Depends on Phase 2
+  # chat-service (→ coaching)
+  # ============================================
+  deploy-phase3:
+    if: |
+      always() &&
+      github.ref == 'refs/heads/main' && github.event_name == 'push' &&
+      (needs.deploy-phase2.result == 'success' || needs.deploy-phase2.result == 'skipped')
+    needs: [deploy-phase2, detect-changes]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_CREDENTIALS }}
+
+      - name: Setup Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker
+        run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
+
+      - name: Deploy chat-service
+        if: needs.detect-changes.outputs.chat-service == 'true'
+        run: |
+          IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/services/chat-service:${{ github.sha }}"
+          docker build -f services/chat-service/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+          gcloud run deploy chat-service \
+            --image="$IMAGE" \
+            --region=${{ env.GCP_REGION }} \
+            --project=${{ secrets.GCP_PROJECT_ID }} \
+            --quiet
+
+  # ============================================
+  # Deploy Phase 4 — Depends on Phase 3
+  # voice-service (→ chat)
+  # ============================================
+  deploy-phase4:
+    if: |
+      always() &&
+      github.ref == 'refs/heads/main' && github.event_name == 'push' &&
+      (needs.deploy-phase3.result == 'success' || needs.deploy-phase3.result == 'skipped')
+    needs: [deploy-phase3, detect-changes]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_CREDENTIALS }}
+
+      - name: Setup Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker
+        run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
+
+      - name: Deploy voice-service
+        if: needs.detect-changes.outputs.voice-service == 'true'
+        run: |
+          IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/services/voice-service:${{ github.sha }}"
+          docker build -f services/voice-service/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+          gcloud run deploy voice-service \
+            --image="$IMAGE" \
+            --region=${{ env.GCP_REGION }} \
+            --project=${{ secrets.GCP_PROJECT_ID }} \
+            --quiet
+
+  # ============================================
+  # Deploy Phase 5 — API Gateway (depends on all services)
+  # Builds nginx reverse proxy and deploys as Cloud Run service
+  # ============================================
+  deploy-api-gateway:
+    if: |
+      always() &&
+      github.ref == 'refs/heads/main' && github.event_name == 'push' &&
+      needs.detect-changes.outputs.api-gateway == 'true' &&
+      (needs.deploy-phase4.result == 'success' || needs.deploy-phase4.result == 'skipped')
+    needs: [deploy-phase4, detect-changes]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_CREDENTIALS }}
+
+      - name: Setup Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker
+        run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
+
+      - name: Deploy api-gateway
+        run: |
+          IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/services/api-gateway:${{ github.sha }}"
+          docker build -f infrastructure/gateway/Dockerfile.prod -t "$IMAGE" infrastructure/gateway/
+          docker push "$IMAGE"
+          gcloud run deploy api-gateway \
+            --image="$IMAGE" \
+            --region=${{ env.GCP_REGION }} \
+            --project=${{ secrets.GCP_PROJECT_ID }} \
+            --quiet
+
+  # ============================================
+  # Deploy Cloud Functions
+  # ============================================
+  deploy-functions:
+    if: |
+      always() &&
+      github.ref == 'refs/heads/main' && github.event_name == 'push' &&
+      (needs.detect-changes.outputs.notification-function == 'true' || needs.detect-changes.outputs.analytics-function == 'true') &&
+      (needs.terraform-foundation.result == 'success' || needs.terraform-foundation.result == 'skipped')
+    needs: [detect-changes, terraform-foundation]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_CREDENTIALS }}
+
+      - name: Setup Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Deploy notification-function
+        if: needs.detect-changes.outputs.notification-function == 'true'
+        run: |
+          gcloud functions deploy notification-function \
+            --gen2 \
+            --runtime=python311 \
+            --region=${{ env.GCP_REGION }} \
+            --project=${{ secrets.GCP_PROJECT_ID }} \
+            --source=functions/notification-function \
+            --entry-point=main \
+            --trigger-topic=notifications \
+            --service-account=cloud-functions@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com \
+            --memory=256Mi \
+            --set-env-vars="GCP_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }}" \
+            --quiet
+
+      - name: Deploy analytics-function
+        if: needs.detect-changes.outputs.analytics-function == 'true'
+        run: |
+          gcloud functions deploy analytics-function \
+            --gen2 \
+            --runtime=python311 \
+            --region=${{ env.GCP_REGION }} \
+            --project=${{ secrets.GCP_PROJECT_ID }} \
+            --source=functions/analytics-function \
+            --entry-point=main \
+            --trigger-topic=analytics-events \
+            --service-account=cloud-functions@${{ secrets.GCP_PROJECT_ID }}.iam.gserviceaccount.com \
+            --memory=256Mi \
+            --set-env-vars="GCP_PROJECT_ID=${{ secrets.GCP_PROJECT_ID }},BIGQUERY_DATASET=fitness_analytics" \
+            --quiet
+
+  # ============================================
+  # Deploy Frontend Apps to Firebase Hosting
+  # ============================================
+  deploy-ai-fitness-coach:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && needs.detect-changes.outputs.ai-fitness-coach == 'true'
+    needs: [test-ai-fitness-coach, detect-changes]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: apps/ai-fitness-coach/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/ai-fitness-coach
+        run: npm ci
+
+      - name: Build
+        working-directory: apps/ai-fitness-coach
+        run: npm run build
+        env:
+          VITE_API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          VITE_FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_CREDENTIALS }}
+
+      - name: Deploy to Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.GCP_CREDENTIALS }}
+          projectId: ${{ secrets.GCP_PROJECT_ID }}
+          channelId: live
+          target: ai-fitness-coach
+          entryPoint: apps/ai-fitness-coach

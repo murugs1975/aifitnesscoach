@@ -1,0 +1,41 @@
+{
+  "device_type": "garmin",
+  "folder_name": "Garmin",
+  "user_id_columns": ["Id", "id", "user_id", "User ID"],
+  "files": {
+    "Activities.csv": "daily_activity",
+    "DailyActivities.csv": "daily_activity",
+    "Sleep.csv": "sleep_daily",
+    "BodyComposition.csv": "weight_log",
+    "HeartRate.csv": "heartrate"
+  },
+  "columns": {
+    "daily_activity": {
+      "Date|date|Activity Date": {"target": "activity_date", "type": "date", "required": true},
+      "Steps|steps": {"target": "total_steps", "type": "int", "default": 0},
+      "Distance|distance": {"target": "total_distance", "type": "decimal", "default": "0"},
+      "Vigorous Activity Time|Very Active Minutes": {"target": "very_active_minutes", "type": "int", "default": 0},
+      "Moderate Activity Time|Fairly Active Minutes": {"target": "fairly_active_minutes", "type": "int", "default": 0},
+      "Light Activity Time|Lightly Active Minutes": {"target": "lightly_active_minutes", "type": "int", "default": 0},
+      "Sedentary Time|Sedentary Minutes": {"target": "sedentary_minutes", "type": "int", "default": 0},
+      "Calories|calories": {"target": "calories", "type": "int", "default": 0}
+    },
+    "sleep_daily": {
+      "Calendar Date|Sleep Date|date|Date": {"target": "sleep_day", "type": "date", "required": true},
+      "Sleep Duration|Total Sleep": {"target": "_raw_total_sleep", "type": "string", "default": ""},
+      "Time in Bed|Total Duration": {"target": "_raw_time_in_bed", "type": "string", "default": ""}
+    },
+    "weight_log": {
+      "Date|date|Timestamp": {"target": "recorded_at", "type": "datetime", "required": true},
+      "Weight|weight": {"target": "_raw_weight", "type": "float", "required": true, "min": 0.1},
+      "Unit|unit": {"target": "_raw_unit", "type": "string", "default": "kg"},
+      "BMI|bmi": {"target": "_raw_bmi", "type": "float", "default": 0},
+      "Body Fat %|Body Fat|Fat": {"target": "_raw_fat_pct", "type": "string", "nullable": true}
+    },
+    "heartrate": {
+      "Date|Timestamp|date": {"target": "_raw_date", "type": "string", "required": true},
+      "Time|time": {"target": "_raw_time", "type": "string", "default": ""},
+      "Heart Rate|HeartRate|bpm": {"target": "bpm", "type": "int", "required": true, "min": 30, "max": 250, "skip_on_bounds": true}
+    }
+  }
+}

@@ -1,0 +1,370 @@
+# =============================================================================
+# AI Fitness Coach - Local Development Docker Compose
+# =============================================================================
+# Starts the full platform: API gateway + all 10 backend services + PostgreSQL
+# + Firebase Auth Emulator + pgAdmin for local development.
+#
+# All services use PostgreSQL (via SQLAlchemy async) for data persistence.
+# Firebase Auth Emulator provides authentication for local dev.
+# Each service reads its config from its own .env.local file.
+#
+# Usage:
+#   docker compose up              # start everything
+#   docker compose up --build      # rebuild images before starting
+#   docker compose up api-gateway  # start only the gateway (services on host)
+#
+# Prerequisites:
+#   - Each service has a .env.local file (see services/{name}/.env.local)
+#   - config/gcp-credentials.json exists (for Speech/Embedding APIs)
+# =============================================================================
+
+services:
+  # ---------------------------------------------------------------------------
+  # PostgreSQL with pgvector (primary database)
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: fitness_coach
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/01-schema.sql
+      - ./seed-data.sql:/docker-entrypoint-initdb.d/02-seed.sql
+      - ./init-ingestion.sql:/docker-entrypoint-initdb.d/03-ingestion.sql
+      - ./seed-rules-prompts-extended.sql:/docker-entrypoint-initdb.d/04-extended-seed.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d fitness_coach"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - ai-fitness-network
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Firebase Auth Emulator (authentication only)
+  # ---------------------------------------------------------------------------
+  firebase-emulator:
+    image: andreysenov/firebase-tools
+    container_name: firebase-emulator
+    ports:
+      - "9099:9099"   # Auth
+    command: >
+      sh -c "firebase emulators:start --project=demo-fitness-coach --only auth --config /config/firebase.json &
+      sleep 10 && node /seed/seed-firebase-users.js;
+      wait"
+    volumes:
+      - ./seed-firebase-users.js:/seed/seed-firebase-users.js:ro
+      - ./firebase-emulator.json:/config/firebase.json:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:9099', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks:
+      - ai-fitness-network
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # pgAdmin (database management UI)
+  # ---------------------------------------------------------------------------
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: pgadmin
+    ports:
+      - "5050:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@fitness.dev
+      PGADMIN_DEFAULT_PASSWORD: admin
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ai-fitness-network
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # API Gateway (nginx)
+  # ---------------------------------------------------------------------------
+  api-gateway:
+    build:
+      context: ../gateway
+      dockerfile: Dockerfile
+    container_name: api-gateway
+    ports:
+      - "8080:8080"
+      - "3011:3001"
+    depends_on:
+      user-service:
+        condition: service_started
+      health-service:
+        condition: service_started
+      coaching-service:
+        condition: service_started
+      chat-service:
+        condition: service_started
+      voice-service:
+        condition: service_started
+      ml-prediction-service:
+        condition: service_started
+      admin-service:
+        condition: service_started
+      knowledge-service:
+        condition: service_started
+      rules-service:
+        condition: service_started
+      ingestion-service:
+        condition: service_started
+    networks:
+      - ai-fitness-network
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Phase 1 — No inter-service dependencies
+  # ---------------------------------------------------------------------------
+
+  # ─── User Service (port 8001) ──────────────────────────────
+  user-service:
+    build:
+      context: ../..
+      dockerfile: services/user-service/Dockerfile
+    container_name: user-service
+    ports:
+      - "8001:8001"
+    env_file:
+      - ../../services/user-service/.env.local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      firebase-emulator:
+        condition: service_healthy
+    networks:
+      - ai-fitness-network
+    restart: unless-stopped
+
+  # ─── Health Service (port 8002) ────────────────────────────
+  health-service:
+    build:
+      context: ../..
+      dockerfile: services/health-service/Dockerfile
+    container_name: health-service
+    ports:
+      - "8002:8002"
+    env_file:
+      - ../../services/health-service/.env.local
+    environment:
+      DB_POOL_SIZE: "10"
+      DB_MAX_OVERFLOW: "15"
+    volumes:
+      - ../../config/gcp-credentials.json:/app/config/gcp-credentials.json:ro
+      - ${DEVICE_DATA_PATH:-../../device-data}:/device-data:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      firebase-emulator:
+        condition: service_healthy
+    networks:
+      - ai-fitness-network
+    restart: unless-stopped
+
+  # ─── ML Prediction Service (port 8006) ─────────────────────
+  ml-prediction-service:
+    build:
+      context: ../..
+      dockerfile: services/ml-prediction-service/Dockerfile
+    container_name: ml-prediction-service
+    ports:
+      - "8006:8006"
+    env_file:
+      - ../../services/ml-prediction-service/.env.local
+    volumes:
+      - ../../services/ml-prediction-service/models:/app/models:ro
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ai-fitness-network
+    restart: unless-stopped
+
+  # ─── Rules Service (port 8009) ─────────────────────────────
+  rules-service:
+    build:
+      context: ../..
+      dockerfile: services/rules-service/Dockerfile
+    container_name: rules-service
+    ports:
+      - "8009:8009"
+    env_file:
+      - ../../services/rules-service/.env.local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      firebase-emulator:
+        condition: service_healthy
+    networks:
+      - ai-fitness-network
+    restart: unless-stopped
+
+  # ─── Knowledge Service (port 8008) ─────────────────────────
+  knowledge-service:
+    build:
+      context: ../..
+      dockerfile: services/knowledge-service/Dockerfile
+    container_name: knowledge-service
+    ports:
+      - "8008:8008"
+    env_file:
+      - ../../services/knowledge-service/.env.local
+    volumes:
+      - ../../config/gcp-credentials.json:/app/config/gcp-credentials.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - ai-fitness-network
+    restart: unless-stopped
+
+  # ─── Ingestion Service (port 8010) ─────────────────────────
+  ingestion-service:
+    build:
+      context: ../../../wingest/ingestion-service
+      dockerfile: Dockerfile
+    container_name: ingestion-service
+    ports:
+      - "8010:8010"
+    env_file:
+      - ../../../wingest/ingestion-service/.env.local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      firebase-emulator:
+        condition: service_healthy
+    networks:
+      - ai-fitness-network
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Phase 2 — Depends on Phase 1 service URLs
+  # ---------------------------------------------------------------------------
+
+  # ─── Coaching Service (port 8003) ──────────────────────────
+  coaching-service:
+    build:
+      context: ../..
+      dockerfile: services/coaching-service/Dockerfile
+    container_name: coaching-service
+    ports:
+      - "8003:8003"
+    env_file:
+      - ../../services/coaching-service/.env.local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ml-prediction-service:
+        condition: service_started
+      knowledge-service:
+        condition: service_started
+      rules-service:
+        condition: service_started
+    networks:
+      - ai-fitness-network
+    restart: unless-stopped
+
+  # ─── Admin Service (port 8007) ─────────────────────────────
+  admin-service:
+    build:
+      context: ../..
+      dockerfile: services/admin-service/Dockerfile
+    container_name: admin-service
+    ports:
+      - "8007:8007"
+    env_file:
+      - ../../services/admin-service/.env.local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      firebase-emulator:
+        condition: service_healthy
+      knowledge-service:
+        condition: service_started
+      user-service:
+        condition: service_started
+      rules-service:
+        condition: service_started
+    networks:
+      - ai-fitness-network
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Phase 3 — Depends on Phase 2
+  # ---------------------------------------------------------------------------
+
+  # ─── Chat Service (port 8004) ──────────────────────────────
+  chat-service:
+    build:
+      context: ../..
+      dockerfile: services/chat-service/Dockerfile
+    container_name: chat-service
+    ports:
+      - "8004:8004"
+    env_file:
+      - ../../services/chat-service/.env.local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      coaching-service:
+        condition: service_started
+    networks:
+      - ai-fitness-network
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Phase 4 — Depends on Phase 3
+  # ---------------------------------------------------------------------------
+
+  # ─── Voice Service (port 8005) ─────────────────────────────
+  voice-service:
+    build:
+      context: ../..
+      dockerfile: services/voice-service/Dockerfile
+    container_name: voice-service
+    ports:
+      - "8005:8005"
+    env_file:
+      - ../../services/voice-service/.env.local
+    volumes:
+      - ../../config/gcp-credentials.json:/app/config/gcp-credentials.json:ro
+    depends_on:
+      firebase-emulator:
+        condition: service_healthy
+      chat-service:
+        condition: service_started
+    networks:
+      - ai-fitness-network
+    restart: unless-stopped
+
+# ---------------------------------------------------------------------------
+# Volumes
+# ---------------------------------------------------------------------------
+volumes:
+  postgres-data:
+
+# ---------------------------------------------------------------------------
+# Networks
+# ---------------------------------------------------------------------------
+networks:
+  ai-fitness-network:
+    driver: bridge

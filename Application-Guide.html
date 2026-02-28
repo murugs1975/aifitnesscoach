@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Fitness Coach - Application Guide</title>
+  <style>
+    :root {
+      --primary: #4F46E5;
+      --primary-light: #EEF2FF;
+      --secondary: #10B981;
+      --secondary-light: #ECFDF5;
+      --accent: #F59E0B;
+      --accent-light: #FFFBEB;
+      --danger: #EF4444;
+      --danger-light: #FEF2F2;
+      --gray-50: #F9FAFB;
+      --gray-100: #F3F4F6;
+      --gray-200: #E5E7EB;
+      --gray-300: #D1D5DB;
+      --gray-500: #6B7280;
+      --gray-600: #4B5563;
+      --gray-700: #374151;
+      --gray-800: #1F2937;
+      --gray-900: #111827;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.06);
+      --shadow-md: 0 4px 6px rgba(0,0,0,0.07), 0 2px 4px rgba(0,0,0,0.06);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      line-height: 1.7;
+      color: var(--gray-800);
+      background: var(--gray-50);
+    }
+    .page-wrapper {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* ── Sidebar / Table of Contents ── */
+    .sidebar {
+      width: 280px;
+      background: white;
+      border-right: 1px solid var(--gray-200);
+      padding: 24px 0;
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 100vh;
+      overflow-y: auto;
+      z-index: 100;
+    }
+    .sidebar-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 20px 20px;
+      border-bottom: 1px solid var(--gray-200);
+      margin-bottom: 16px;
+    }
+    .sidebar-logo .icon {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 18px;
+      font-weight: bold;
+    }
+    .sidebar-logo span {
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--gray-900);
+    }
+    .toc-section {
+      padding: 0 12px;
+      margin-bottom: 6px;
+    }
+    .toc-section a {
+      display: block;
+      padding: 7px 12px;
+      border-radius: 8px;
+      text-decoration: none;
+      color: var(--gray-600);
+      font-size: 13.5px;
+      transition: all 0.15s;
+    }
+    .toc-section a:hover {
+      background: var(--primary-light);
+      color: var(--primary);
+    }
+    .toc-section a.section-title {
+      font-weight: 600;
+      color: var(--gray-800);
+      font-size: 14px;
+      margin-top: 8px;
+    }
+    .toc-section a.sub {
+      padding-left: 28px;
+      font-size: 13px;
+    }
+
+    /* ── Main Content ── */
+    .main-content {
+      margin-left: 280px;
+      flex: 1;
+      padding: 40px 56px 80px;
+      max-width: 960px;
+    }
+
+    /* ── Hero ── */
+    .hero {
+      background: linear-gradient(135deg, var(--primary), #7C3AED);
+      color: white;
+      padding: 48px 40px;
+      border-radius: var(--radius);
+      margin-bottom: 40px;
+    }
+    .hero h1 {
+      font-size: 32px;
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+    .hero p {
+      font-size: 16px;
+      opacity: 0.9;
+      max-width: 600px;
+      line-height: 1.6;
+    }
+
+    /* ── Sections ── */
+    section {
+      margin-bottom: 48px;
+    }
+    h2 {
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--gray-900);
+      margin-bottom: 20px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--primary);
+      display: inline-block;
+    }
+    h3 {
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--gray-800);
+      margin: 28px 0 12px;
+    }
+    h4 {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--gray-700);
+      margin: 20px 0 8px;
+    }
+    p, li {
+      font-size: 15px;
+      color: var(--gray-700);
+      margin-bottom: 10px;
+    }
+    ul, ol {
+      padding-left: 24px;
+      margin-bottom: 16px;
+    }
+    li { margin-bottom: 6px; }
+    strong { color: var(--gray-800); }
+    hr {
+      border: none;
+      border-top: 1px solid var(--gray-200);
+      margin: 40px 0;
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: white;
+      border: 1px solid var(--gray-200);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow);
+    }
+    .card-header {
+      font-weight: 600;
+      font-size: 16px;
+      color: var(--gray-900);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ── Architecture diagram ── */
+    .arch-diagram {
+      background: var(--gray-900);
+      color: #A5F3FC;
+      padding: 24px 28px;
+      border-radius: var(--radius);
+      font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      overflow-x: auto;
+      margin: 16px 0 24px;
+      white-space: pre;
+    }
+
+    /* ── Code blocks ── */
+    pre {
+      background: var(--gray-900);
+      color: #E2E8F0;
+      padding: 20px 24px;
+      border-radius: 10px;
+      font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      overflow-x: auto;
+      margin: 12px 0 20px;
+    }
+    code {
+      background: var(--gray-100);
+      color: var(--primary);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+      font-size: 13.5px;
+    }
+    pre code {
+      background: none;
+      color: inherit;
+      padding: 0;
+    }
+    .code-comment { color: #6B7280; }
+    .code-string { color: #34D399; }
+    .code-key { color: #93C5FD; }
+
+    /* ── Tables ── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 24px;
+      font-size: 14px;
+    }
+    th {
+      background: var(--gray-100);
+      font-weight: 600;
+      text-align: left;
+      padding: 10px 14px;
+      border-bottom: 2px solid var(--gray-200);
+      color: var(--gray-700);
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--gray-100);
+      color: var(--gray-700);
+    }
+    tr:hover td { background: var(--gray-50); }
+
+    /* ── Badges ── */
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge-primary { background: var(--primary-light); color: var(--primary); }
+    .badge-success { background: var(--secondary-light); color: var(--secondary); }
+    .badge-warning { background: var(--accent-light); color: #B45309; }
+    .badge-danger { background: var(--danger-light); color: var(--danger); }
+
+    /* ── Info / Tip / Warning boxes ── */
+    .callout {
+      padding: 16px 20px;
+      border-radius: 10px;
+      margin: 16px 0 20px;
+      font-size: 14px;
+      border-left: 4px solid;
+    }
+    .callout-info {
+      background: var(--primary-light);
+      border-color: var(--primary);
+    }
+    .callout-success {
+      background: var(--secondary-light);
+      border-color: var(--secondary);
+    }
+    .callout-warning {
+      background: var(--accent-light);
+      border-color: var(--accent);
+    }
+    .callout-danger {
+      background: var(--danger-light);
+      border-color: var(--danger);
+    }
+    .callout strong { display: block; margin-bottom: 4px; }
+
+    /* ── Step list ── */
+    .steps {
+      counter-reset: step;
+      list-style: none;
+      padding-left: 0;
+    }
+    .steps li {
+      counter-increment: step;
+      padding-left: 44px;
+      position: relative;
+      margin-bottom: 16px;
+    }
+    .steps li::before {
+      content: counter(step);
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 28px;
+      height: 28px;
+      background: var(--primary);
+      color: white;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    /* ── Grid layouts ── */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin: 16px 0 24px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 16px;
+      margin: 16px 0 24px;
+    }
+
+    /* ── Health status cards ── */
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 16px 0 24px;
+    }
+    .status-card {
+      background: white;
+      border: 1px solid var(--gray-200);
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+    }
+    .status-card .name { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+    .status-card .status { font-size: 13px; }
+    .status-card.healthy { border-left: 4px solid var(--secondary); }
+    .status-card.unhealthy { border-left: 4px solid var(--danger); }
+
+    /* ── Mobile nav mockup ── */
+    .mobile-nav {
+      display: flex;
+      justify-content: space-around;
+      background: white;
+      border: 1px solid var(--gray-200);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin: 16px 0 24px;
+    }
+    .mobile-nav .tab {
+      text-align: center;
+      font-size: 13px;
+      color: var(--gray-500);
+      font-weight: 500;
+    }
+    .mobile-nav .tab.active { color: var(--primary); font-weight: 700; }
+
+    /* ── Responsive ── */
+    @media (max-width: 1024px) {
+      .sidebar { display: none; }
+      .main-content { margin-left: 0; padding: 24px 20px 60px; }
+      .grid-2, .grid-3, .status-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="page-wrapper">
+  <!-- ════════════════════════════════════════════════════════════════════ -->
+  <!-- SIDEBAR -->
+  <!-- ════════════════════════════════════════════════════════════════════ -->
+  <nav class="sidebar">
+    <div class="sidebar-logo">
+      <div class="icon">F</div>
+      <span>AI Fitness Coach</span>
+    </div>
+    <div class="toc-section">
+      <a href="#overview" class="section-title">1. Platform Overview</a>
+      <a href="#architecture" class="sub">Architecture</a>
+      <a href="#roles" class="sub">User Roles</a>
+    </div>
+    <div class="toc-section">
+      <a href="#getting-started" class="section-title">2. Getting Started</a>
+      <a href="#local-dev" class="sub">Local Development</a>
+      <a href="#production-setup" class="sub">Production Setup</a>
+    </div>
+    <div class="toc-section">
+      <a href="#user-guide" class="section-title">3. User Guide</a>
+      <a href="#registration" class="sub">Registration</a>
+      <a href="#dashboard" class="sub">Dashboard</a>
+      <a href="#ai-coach" class="sub">AI Coaching Chat</a>
+      <a href="#my-plans" class="sub">My Plans</a>
+      <a href="#health-data" class="sub">Health Data Explorer</a>
+    </div>
+    <div class="toc-section">
+      <a href="#admin-guide" class="section-title">4. Super Admin Guide</a>
+      <a href="#user-mgmt" class="sub">User Management</a>
+      <a href="#pending-reg" class="sub">Pending Registrations</a>
+      <a href="#rules-engine" class="sub">Rules Engine</a>
+      <a href="#ai-prompts" class="sub">AI Prompts</a>
+      <a href="#knowledge-base" class="sub">Knowledge Base</a>
+      <a href="#system-health" class="sub">System Health</a>
+      <a href="#analytics" class="sub">Analytics</a>
+      <a href="#audit-logs" class="sub">Audit Logs</a>
+      <a href="#settings" class="sub">Settings</a>
+      <a href="#data-ingestion" class="sub">Data Ingestion</a>
+    </div>
+    <div class="toc-section">
+      <a href="#mobile-app" class="section-title">5. Mobile App Guide</a>
+      <a href="#mobile-onboarding" class="sub">Onboarding</a>
+      <a href="#mobile-nav" class="sub">Navigation</a>
+      <a href="#mobile-workouts" class="sub">Workouts</a>
+      <a href="#mobile-coach" class="sub">Coach (Chat)</a>
+      <a href="#mobile-progress" class="sub">Progress</a>
+    </div>
+    <div class="toc-section">
+      <a href="#api-reference" class="section-title">6. API Reference</a>
+      <a href="#troubleshooting" class="section-title">7. Troubleshooting</a>
+      <a href="#quick-reference" class="section-title">Quick Reference</a>
+    </div>
+  </nav>
+
+  <!-- ════════════════════════════════════════════════════════════════════ -->
+  <!-- MAIN CONTENT -->
+  <!-- ════════════════════════════════════════════════════════════════════ -->
+  <main class="main-content">
+
+    <!-- ── Hero ── -->
+    <div class="hero">
+      <h1>AI Fitness Coach</h1>
+      <p>Comprehensive application guide covering setup, user workflows, admin operations, mobile app features, and API reference.</p>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════════ -->
+    <!-- 1. PLATFORM OVERVIEW -->
+    <!-- ════════════════════════════════════════════════════════════════ -->
+    <section id="overview">
+      <h2>1. Platform Overview</h2>
+      <p>AI Fitness Coach is a comprehensive fitness management platform powered by a hybrid AI pipeline that combines a <strong>Rules Engine</strong>, <strong>ML Predictions</strong>, <strong>RAG</strong> (Retrieval-Augmented Generation) from a knowledge base, and <strong>LLM-based coaching</strong>.</p>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">&#127760; Web App (React)</div>
+          <p>Admin dashboard and AI coaching chat at <code>ai-fitness-coach-prod.web.app</code></p>
+        </div>
+        <div class="card">
+          <div class="card-header">&#128241; Mobile App (Flutter)</div>
+          <p>End-user app for iOS and Android with voice coaching</p>
+        </div>
+        <div class="card">
+          <div class="card-header">&#9881;&#65039; Backend (9 Microservices)</div>
+          <p>Running on Google Cloud Run with nginx API gateway</p>
+        </div>
+        <div class="card">
+          <div class="card-header">&#128451; Database</div>
+          <p>PostgreSQL 16 with pgvector on Cloud SQL</p>
+        </div>
+      </div>
+
+      <h3 id="architecture">Architecture at a Glance</h3>
+      <div class="arch-diagram">Users / Admins
+      |
+  [Firebase Auth]
+      |
+  [API Gateway - nginx]
+      |
+  +--------------------------------------------+
+  |  user-service        (profiles, prefs)     |
+  |  health-service      (device data, sync)   |
+  |  coaching-service    (AI orchestrator)      |
+  |  chat-service        (conversations)        |
+  |  voice-service       (STT / TTS)           |
+  |  ml-prediction       (fatigue, risk, etc.) |
+  |  knowledge-service   (RAG, embeddings)     |
+  |  rules-service       (business rules)      |
+  |  admin-service       (management, audit)   |
+  +--------------------------------------------+
+      |
+  [Cloud SQL - PostgreSQL + pgvector]</div>
+
+      <h3 id="roles">User Roles</h3>
+      <table>
+        <thead><tr><th>Role</th><th>Access</th></tr></thead>
+        <tbody>
+          <tr><td><span class="badge badge-primary">user</span></td><td>AI coaching chat, health data, workout/nutrition plans, progress tracking</td></tr>
+          <tr><td><span class="badge badge-warning">admin</span></td><td>User management, view analytics, moderate content</td></tr>
+          <tr><td><span class="badge badge-danger">super_admin</span></td><td>Full access: rules engine, AI prompts, knowledge base, system settings, audit logs</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <hr>
+
+    <!-- ════════════════════════════════════════════════════════════════ -->
+    <!-- 2. GETTING STARTED -->
+    <!-- ════════════════════════════════════════════════════════════════ -->
+    <section id="getting-started">
+      <h2>2. Getting Started</h2>
+
+      <h3 id="local-dev">2.1 Local Development Setup</h3>
+      <p><strong>Prerequisites:</strong> Docker, Docker Compose, Node.js 18+, Python 3.11+</p>
+
+      <pre><code><span class="code-comment"># Clone the repository</span>
+git clone &lt;repository-url&gt;
+cd ai-fitness-coach
+
+<span class="code-comment"># Start all services with Docker Compose</span>
+cd infrastructure/docker
+docker compose up --build</code></pre>
+
+      <p>This starts:</p>
+      <ul>
+        <li>All 9 backend services + API gateway</li>
+        <li>PostgreSQL database (<code>localhost:5432</code>, user: <code>postgres</code>, password: <code>postgres</code>)</li>
+        <li>Firebase Auth Emulator (<code>localhost:9099</code>)</li>
+        <li>pgAdmin (<code>localhost:5050</code>, login: <code>admin@fitness.local</code> / <code>admin</code>)</li>
+      </ul>
+
+      <p><strong>Start the web app:</strong></p>
+      <pre><code>cd apps/ai-fitness-coach
+npm install
+npm run dev</code></pre>
+      <p>The web app opens at <code>http://localhost:3001</code>.</p>
+
+      <h4>Default Local Development Accounts</h4>
+      <table>
+        <thead><tr><th>Email</th><th>Password</th><th>Role</th></tr></thead>
+        <tbody>
+          <tr><td>admin@fitness.coach</td><td>FitCoach!Dev2026</td><td><span class="badge badge-danger">super_admin</span></td></tr>
+          <tr><td>smurughanandam@gmail.com</td><td>FitCoach!Dev2026</td><td><span class="badge badge-danger">super_admin</span></td></tr>
+          <tr><td>moderator@fitness.coach</td><td>FitCoach!Dev2026</td><td><span class="badge badge-warning">admin</span></td></tr>
+          <tr><td>john@example.com</td><td>FitCoach!Dev2026</td><td><span class="badge badge-primary">user</span></td></tr>
+          <tr><td>jane@example.com</td><td>FitCoach!Dev2026</td><td><span class="badge badge-primary">user</span></td></tr>
+        </tbody>
+      </table>
+
+      <h3 id="production-setup">2.2 Production Setup (First Time)</h3>
+      <p><strong>Step 1 &mdash; Create the first admin user using the bootstrap script:</strong></p>
+      <pre><code><span class="code-comment"># Start Cloud SQL Proxy (in a separate terminal)</span>
+cloud-sql-proxy <span class="code-string">"ai-fitness-coach-prod:us-central1:ai-fitness-coach-prod-postgres"</span> --port=5433
+
+<span class="code-comment"># Set the database password</span>
+export DATABASE_PASSWORD=$(gcloud secrets versions access latest \
+  --secret=database-password --project=ai-fitness-coach-prod)
+
+<span class="code-comment"># Create the first super_admin from scratch</span>
+python infrastructure/scripts/bootstrap-admin.py \
+  --email admin@yourdomain.com \
+  --create \
+  --password <span class="code-string">"YourSecurePassword123!"</span> \
+  --display-name <span class="code-string">"Admin User"</span></code></pre>
+
+      <div class="callout callout-success">
+        <strong>Expected Output</strong>
+        <code style="display:block; background: transparent; color: inherit; padding: 8px 0; white-space: pre-wrap; font-size: 13px;">Initializing Firebase Admin SDK...
+Firebase Admin SDK initialized with default credentials.
+Creating Firebase Auth user: admin@yourdomain.com ...
+Firebase user created: uid=abc123xyz
+Inserting user record into PostgreSQL...
+User record inserted with role=super_admin, status=active.
+Setting Firebase custom claims: {role: super_admin}
+Custom claims set successfully.
+
+Bootstrap complete! You can now sign in at:
+  https://ai-fitness-coach-prod.web.app</code>
+      </div>
+
+      <p><strong>Step 2 &mdash; Sign in</strong> at <code>https://ai-fitness-coach-prod.web.app</code> with the email and password you provided. You will have full super_admin access immediately.</p>
+    </section>
+
+    <hr>
+
+    <!-- ════════════════════════════════════════════════════════════════ -->
+    <!-- 3. USER GUIDE -->
+    <!-- ════════════════════════════════════════════════════════════════ -->
+    <section id="user-guide">
+      <h2>3. User Guide (Regular User)</h2>
+
+      <h3 id="registration">3.1 Registration and Approval</h3>
+      <ol class="steps">
+        <li>Open the app (web or mobile) and click <strong>Register</strong>.</li>
+        <li>Fill in your email, password, and display name.</li>
+        <li>After registration, you'll see a <strong>"Registration Pending"</strong> screen.</li>
+        <li>A super_admin must approve your registration before you can access the platform.</li>
+        <li>Once approved, sign out and sign back in to access the full application.</li>
+      </ol>
+
+      <h3 id="dashboard">3.2 Dashboard</h3>
+      <p>After signing in, the dashboard shows:</p>
+      <div class="grid-3">
+        <div class="card" style="text-align:center;">
+          <div style="font-size:28px; font-weight:800; color:var(--primary);">142</div>
+          <div style="color:var(--gray-500); font-size:13px;">Total Users</div>
+        </div>
+        <div class="card" style="text-align:center;">
+          <div style="font-size:28px; font-weight:800; color:var(--secondary);">128</div>
+          <div style="color:var(--gray-500); font-size:13px;">Active Users</div>
+        </div>
+        <div class="card" style="text-align:center;">
+          <div style="font-size:28px; font-weight:800; color:var(--accent);">1,847</div>
+          <div style="color:var(--gray-500); font-size:13px;">AI Interactions (7d)</div>
+        </div>
+      </div>
+      <ul>
+        <li><strong>User Growth Chart</strong> &mdash; bar chart of new signups per day</li>
+        <li><strong>AI Response Time Chart</strong> &mdash; line chart tracking performance</li>
+        <li><strong>Recent Activity</strong> &mdash; feed of latest platform actions</li>
+      </ul>
+
+      <h3 id="ai-coach">3.3 AI Coaching Chat</h3>
+      <p>The AI Coach is the core feature. Navigate to <strong>AI Coach</strong> in the sidebar.</p>
+
+      <h4>Starting a Conversation</h4>
+      <ol class="steps">
+        <li>Type a message in the input box or click the microphone icon for voice input.</li>
+        <li>The AI processes your message through the full pipeline: Rules Engine &rarr; ML Predictions &rarr; Knowledge Base (RAG) &rarr; LLM.</li>
+        <li>The response appears as a chat bubble with optional recommendation cards.</li>
+      </ol>
+
+      <h4>Example Conversation</h4>
+      <div class="card" style="background: var(--gray-50);">
+        <div style="margin-bottom:12px;">
+          <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+            <span class="badge badge-primary">You</span>
+          </div>
+          <p style="margin:0;">I want to start a strength training program. I'm a beginner and can work out 3 days a week.</p>
+        </div>
+        <div style="background:white; border-radius:10px; padding:16px; border:1px solid var(--gray-200);">
+          <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
+            <span class="badge badge-success">AI Coach</span>
+            <span style="font-size:12px; color:var(--gray-500);">Confidence: 0.92</span>
+          </div>
+          <p style="margin-bottom:8px;">Great choice! Here's a beginner-friendly 3-day strength program I'd recommend:</p>
+          <p style="margin:0 0 4px;"><strong>Day 1 &mdash; Upper Body (Push)</strong><br>Bench Press: 3&times;10 &bull; Overhead Press: 3&times;10 &bull; Tricep Pushdowns: 3&times;12</p>
+          <p style="margin:0 0 4px;"><strong>Day 2 &mdash; Lower Body</strong><br>Squats: 3&times;10 &bull; Romanian Deadlifts: 3&times;10 &bull; Leg Press: 3&times;12</p>
+          <p style="margin:0 0 12px;"><strong>Day 3 &mdash; Upper Body (Pull)</strong><br>Barbell Rows: 3&times;10 &bull; Lat Pulldowns: 3&times;10 &bull; Bicep Curls: 3&times;12</p>
+          <span class="badge badge-success" style="cursor:pointer; margin-right:8px;">Save as Workout Plan</span>
+          <span class="badge badge-primary" style="cursor:pointer;">Modify</span>
+        </div>
+      </div>
+
+      <h4>Voice Input</h4>
+      <ol class="steps">
+        <li>Click the microphone button &mdash; recording begins (indicator shows duration).</li>
+        <li>Speak your message naturally.</li>
+        <li>Click stop &mdash; the audio is transcribed to text via the Voice Service.</li>
+        <li>Review the transcription and send.</li>
+      </ol>
+
+      <h4>AI Context and Explainability</h4>
+      <p>Each AI response includes a confidence badge. Click it to see:</p>
+      <ul>
+        <li><strong>Overview</strong> &mdash; Input query, pipeline timing, confidence score</li>
+        <li><strong>Rules Engine</strong> &mdash; Which rules were triggered, safety warnings</li>
+        <li><strong>ML Insights</strong> &mdash; Fatigue score, injury risk, readiness assessment</li>
+        <li><strong>RAG Sources</strong> &mdash; Knowledge base documents used with relevance scores</li>
+        <li><strong>LLM Generation</strong> &mdash; Model used, prompt structure</li>
+      </ul>
+
+      <h4>Recommendation Cards</h4>
+      <p>The AI may suggest actionable recommendations (workout plans, nutrition changes, recovery protocols). Each card has:</p>
+      <ul>
+        <li>Title and description</li>
+        <li>Status: <code>suggested</code> &rarr; <code>accepted</code> &rarr; <code>completed</code></li>
+        <li><strong>Save to Plan</strong> button to add it to your plans</li>
+      </ul>
+
+      <h3 id="my-plans">3.4 My Plans</h3>
+      <p>Navigate to <strong>My Plans</strong> to manage saved plans.</p>
+      <table>
+        <thead><tr><th>Plan Type</th><th>Fields</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Workout Plan</strong></td><td>Difficulty, duration (weeks), workouts/week, focus areas, exercises</td></tr>
+          <tr><td><strong>Nutrition Plan</strong></td><td>Daily calories, macros (protein/carbs/fat), meal suggestions</td></tr>
+          <tr><td><strong>Recovery Plan</strong></td><td>Focus areas (sleep, stretching, meditation, active recovery)</td></tr>
+        </tbody>
+      </table>
+      <p><strong>Actions:</strong> Edit (change target date, status), Delete, View recommendations</p>
+
+      <div class="callout callout-info">
+        <strong>Example: Creating a Plan from Chat</strong>
+        Chat with AI Coach &rarr; "Create a nutrition plan for muscle gain" &rarr; AI responds with a recommendation card &rarr; Click <strong>[Save as Nutrition Plan]</strong> &rarr; Plan appears in My Plans with status "Active"
+      </div>
+
+      <h3 id="health-data">3.5 Health Data Explorer</h3>
+      <p>Navigate to <strong>Health Data</strong> to view synced data from your wearable devices.</p>
+      <table>
+        <thead><tr><th>Tab</th><th>Metrics Displayed</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Activity</strong></td><td>Steps, calories burned, active minutes (very active, fairly active, lightly active, sedentary)</td></tr>
+          <tr><td><strong>Sleep</strong></td><td>Total sleep duration, time asleep vs. time in bed</td></tr>
+          <tr><td><strong>Vitals</strong></td><td>Heart rate (min/avg/max), weight, BMI</td></tr>
+        </tbody>
+      </table>
+
+      <div class="card" style="background: var(--gray-50); font-family: monospace; font-size:13px;">
+        <div style="font-weight:600; margin-bottom:8px; font-family: sans-serif;">Example &mdash; Activity Data (Last 30 days)</div>
+        <div style="margin-bottom:4px;">Steps: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Avg 8,234/day &nbsp;&nbsp;&nbsp; &#9650; +12.3% vs previous period</div>
+        <div style="margin-bottom:4px;">Calories: &nbsp;&nbsp;&nbsp;&nbsp; Avg 2,150/day &nbsp;&nbsp;&nbsp; &#9650; +5.1%</div>
+        <div>Active Minutes: Avg 45 min/day &nbsp;&nbsp; &#9660; -3.2%</div>
+      </div>
+      <p>Features: <strong>Period selector</strong> (7d/30d/90d), <strong>trend indicators</strong>, <strong>interactive charts</strong>, <strong>data overview table</strong></p>
+    </section>
+
+    <hr>
+
+    <!-- ════════════════════════════════════════════════════════════════ -->
+    <!-- 4. SUPER ADMIN GUIDE -->
+    <!-- ════════════════════════════════════════════════════════════════ -->
+    <section id="admin-guide">
+      <h2>4. Super Admin Guide</h2>
+      <p>Super admins have access to all user features plus administrative tools for managing the platform.</p>
+
+      <h3 id="user-mgmt">4.1 User Management</h3>
+      <p>Navigate to <strong>Users</strong> in the sidebar.</p>
+
+      <div class="grid-2" style="grid-template-columns: 1fr 1fr 1fr 1fr; margin-bottom:20px;">
+        <div class="card" style="text-align:center; padding:14px;">
+          <div style="font-size:24px; font-weight:800; color:var(--primary);">142</div>
+          <div style="color:var(--gray-500); font-size:12px;">Total Users</div>
+        </div>
+        <div class="card" style="text-align:center; padding:14px;">
+          <div style="font-size:24px; font-weight:800; color:var(--secondary);">128</div>
+          <div style="color:var(--gray-500); font-size:12px;">Active</div>
+        </div>
+        <div class="card" style="text-align:center; padding:14px;">
+          <div style="font-size:24px; font-weight:800; color:var(--accent);">8</div>
+          <div style="color:var(--gray-500); font-size:12px;">Pending</div>
+        </div>
+        <div class="card" style="text-align:center; padding:14px;">
+          <div style="font-size:24px; font-weight:800; color:var(--danger);">6</div>
+          <div style="color:var(--gray-500); font-size:12px;">Suspended</div>
+        </div>
+      </div>
+
+      <table>
+        <thead><tr><th>Action</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>View Details</td><td>See full profile, preferences, devices, activity</td></tr>
+          <tr><td>Approve</td><td>Activate a pending registration</td></tr>
+          <tr><td>Decline</td><td>Reject registration with reason</td></tr>
+          <tr><td>Suspend</td><td>Temporarily disable account</td></tr>
+          <tr><td>Delete</td><td>Permanently remove account</td></tr>
+          <tr><td>Export</td><td>Generate GDPR data export</td></tr>
+        </tbody>
+      </table>
+
+      <h3 id="pending-reg">4.2 Pending Registrations</h3>
+      <p>Navigate to <strong>Users &gt; Pending</strong> for a dedicated workflow.</p>
+      <ul>
+        <li><strong>SLA warning</strong> when registrations are pending &gt; 24 hours</li>
+        <li><strong>Bulk operations:</strong> select multiple users and approve/decline in batch</li>
+        <li>Search and filter by platform (iOS, Android, Web)</li>
+      </ul>
+
+      <div class="grid-2">
+        <div class="callout callout-success">
+          <strong>Approving a User</strong>
+          Review details &rarr; Click [Approve] &rarr; Add optional welcome note &rarr; Confirm<br>
+          <em>Result: Status changes to "active", user can access the app.</em>
+        </div>
+        <div class="callout callout-danger">
+          <strong>Declining a User</strong>
+          Click [Decline] &rarr; Select reason (Incomplete Info, Suspected Fraud, Duplicate, Ineligible, Other) &rarr; Add notes &rarr; Confirm<br>
+          <em>Result: Status changes to "declined".</em>
+        </div>
+      </div>
+
+      <h3 id="rules-engine">4.3 Rules Engine</h3>
+      <p>Navigate to <strong>Rules Engine</strong> to manage business rules that guide the AI coaching pipeline.</p>
+
+      <table>
+        <thead><tr><th>Category</th><th>Purpose</th><th>Example</th></tr></thead>
+        <tbody>
+          <tr><td>Health Constraints</td><td>Safety limits based on health data</td><td>"If user has knee injury, avoid high-impact exercises"</td></tr>
+          <tr><td>Safety Rules</td><td>Prevent dangerous recommendations</td><td>"If heart rate &gt; 180 bpm, recommend stopping"</td></tr>
+          <tr><td>Personalization</td><td>Tailor recommendations</td><td>"If fitness level = beginner, limit sets to 3"</td></tr>
+          <tr><td>Nutrition Rules</td><td>Dietary guidelines</td><td>"If goal = muscle gain, protein &gt; 1.6g/kg"</td></tr>
+          <tr><td>Wellness</td><td>General well-being</td><td>"If sleep &lt; 6 hours, recommend rest day"</td></tr>
+          <tr><td>Engagement</td><td>User retention</td><td>"If inactive 3+ days, send motivational prompt"</td></tr>
+        </tbody>
+      </table>
+
+      <h4>Creating a Rule</h4>
+      <ol class="steps">
+        <li>Click <strong>[Create Rule]</strong> and fill in Name, Category, Priority.</li>
+        <li>Set the <strong>Condition (IF):</strong> <code>fitness_level = "beginner"</code></li>
+        <li>Set the <strong>Action (THEN):</strong> <code>max_weight_suggestion = "bodyweight only"</code></li>
+        <li>Add tags (e.g., <code>safety</code>, <code>beginner</code>) and click <strong>[Save as Draft]</strong>.</li>
+        <li>Test with sample data, then toggle to <strong>Active</strong> when ready.</li>
+      </ol>
+
+      <h4>Testing a Rule</h4>
+      <pre><code><span class="code-comment">// Provide test context:</span>
+{
+  <span class="code-key">"fitness_level"</span>: <span class="code-string">"beginner"</span>,
+  <span class="code-key">"exercise_type"</span>: <span class="code-string">"strength"</span>,
+  <span class="code-key">"suggested_weight"</span>: <span class="code-string">"50kg"</span>
+}
+
+<span class="code-comment">// Expected output:</span>
+Rule triggered: YES
+Action applied: max_weight_suggestion &rarr; <span class="code-string">"bodyweight only"</span>
+Confidence: 1.0</code></pre>
+
+      <p><strong>Version history and rollback:</strong> Every edit creates a new version. View full change history with diffs. Rollback to any previous version with one click.</p>
+
+      <h3 id="ai-prompts">4.4 AI Prompts</h3>
+      <p>Navigate to <strong>AI Prompts</strong> to manage the prompts used by the coaching AI.</p>
+      <table>
+        <thead><tr><th>Category</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td>System</td><td>Core system behavior and persona</td></tr>
+          <tr><td>Fitness Coaching</td><td>Workout-specific prompts</td></tr>
+          <tr><td>Nutrition</td><td>Diet and meal planning prompts</td></tr>
+          <tr><td>Motivation</td><td>Encouragement and engagement</td></tr>
+          <tr><td>Safety &amp; Disclaimers</td><td>Medical disclaimers and safety checks</td></tr>
+        </tbody>
+      </table>
+
+      <h4>Creating a Prompt</h4>
+      <pre><code>Name: <span class="code-string">"Workout Recommendation"</span>
+Category: Fitness Coaching
+Content:
+  <span class="code-string">"You are a certified fitness coach. The user's fitness level
+   is {{fitness_level}} and their goal is {{goal}}.
+   Recommend a {{workout_type}} workout that takes
+   approximately {{duration}} minutes."</span>
+Variables: fitness_level, goal, workout_type, duration
+Tags: workout, recommendation
+Status: Draft</code></pre>
+      <p><strong>Actions:</strong> Edit (creates new version), Activate/Deactivate, Version History, Copy to clipboard.</p>
+
+      <h3 id="knowledge-base">4.5 Knowledge Base</h3>
+      <p>Navigate to <strong>Knowledge Base</strong> to manage documents used for RAG (Retrieval-Augmented Generation).</p>
+
+      <h4>Uploading a Document</h4>
+      <ol class="steps">
+        <li>Click <strong>[Upload Document]</strong> and select a file (PDF, DOCX, TXT, or MD).</li>
+        <li>Set metadata: Category (Fitness, Nutrition, Medical, Policy, General) and Tags.</li>
+        <li>Click <strong>[Upload]</strong> &mdash; Status shows "Processing..."</li>
+        <li>Document is chunked, embeddings generated via Vertex AI, status changes to <strong>"Indexed"</strong>.</li>
+      </ol>
+
+      <div class="callout callout-info">
+        <strong>How RAG Works</strong>
+        When a user asks the AI Coach a question, the Knowledge Service performs semantic search across all indexed documents. The most relevant chunks are included as context in the LLM prompt, ensuring responses are grounded in your curated fitness knowledge.
+      </div>
+
+      <table>
+        <thead><tr><th>Setting</th><th>Default</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>Storage Type</td><td>Cloud</td><td>Local filesystem or cloud bucket</td></tr>
+          <tr><td>Chunk Size</td><td>500 chars</td><td>Size of each text segment</td></tr>
+          <tr><td>Chunk Overlap</td><td>50 chars</td><td>Overlap between adjacent chunks for continuity</td></tr>
+        </tbody>
+      </table>
+
+      <h3 id="system-health">4.6 System Health</h3>
+      <p>Navigate to <strong>System Health</strong> for real-time monitoring of all platform components.</p>
+
+      <div class="status-grid">
+        <div class="status-card healthy"><div class="name">PostgreSQL</div><div class="status"><span class="badge badge-success">healthy</span><br>Connected</div></div>
+        <div class="status-card healthy"><div class="name">Firebase Auth</div><div class="status"><span class="badge badge-success">healthy</span><br>Connected</div></div>
+        <div class="status-card healthy"><div class="name">User-Service</div><div class="status"><span class="badge badge-success">healthy</span><br>12ms</div></div>
+        <div class="status-card healthy"><div class="name">Health-Service</div><div class="status"><span class="badge badge-success">healthy</span><br>18ms</div></div>
+        <div class="status-card healthy"><div class="name">Coaching-Service</div><div class="status"><span class="badge badge-success">healthy</span><br>24ms</div></div>
+        <div class="status-card healthy"><div class="name">Chat-Service</div><div class="status"><span class="badge badge-success">healthy</span><br>15ms</div></div>
+        <div class="status-card healthy"><div class="name">Voice-Service</div><div class="status"><span class="badge badge-success">healthy</span><br>22ms</div></div>
+        <div class="status-card healthy"><div class="name">ML-Prediction</div><div class="status"><span class="badge badge-success">healthy</span><br>19ms</div></div>
+        <div class="status-card healthy"><div class="name">Knowledge-Service</div><div class="status"><span class="badge badge-success">healthy</span><br>16ms</div></div>
+      </div>
+
+      <p><strong>Features:</strong> Auto-refresh (30s), manual refresh, overall status badge (Operational / Degraded / Unhealthy), per-component latency, resource usage chart (CPU, memory, disk) with color coding: <span style="color:var(--secondary);">Green &lt;60%</span>, <span style="color:var(--accent);">Yellow 60-80%</span>, <span style="color:var(--danger);">Red &gt;80%</span>.</p>
+
+      <h3 id="analytics">4.7 Analytics</h3>
+      <p>Navigate to <strong>Analytics</strong> for platform insights with period selection (7d / 30d / 90d).</p>
+      <ul>
+        <li><strong>New Users per Day</strong> &mdash; Bar chart showing daily registrations</li>
+        <li><strong>AI Response Time</strong> &mdash; Line chart tracking average response latency</li>
+        <li><strong>AI Interactions per Day</strong> &mdash; Bar chart showing daily coaching queries</li>
+      </ul>
+
+      <h3 id="audit-logs">4.8 Audit Logs</h3>
+      <p>Navigate to <strong>Audit Logs</strong> for a complete trail of all administrative actions.</p>
+      <table>
+        <thead><tr><th>Field</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>Action</td><td>What was done (e.g., <code>user.approve</code>, <code>rule.create</code>)</td></tr>
+          <tr><td>Status</td><td>success or failure</td></tr>
+          <tr><td>Severity</td><td>Info, Warning, Error</td></tr>
+          <tr><td>Category</td><td>Authorization, Configuration, Data Management, System</td></tr>
+          <tr><td>Actor</td><td>Email of the person who performed the action</td></tr>
+          <tr><td>Timestamp</td><td>When it happened</td></tr>
+        </tbody>
+      </table>
+      <p><strong>Export:</strong> Click <strong>Export</strong> to download audit logs as CSV for compliance.</p>
+
+      <h3 id="settings">4.9 Platform Settings</h3>
+      <p>Navigate to <strong>Settings</strong> to configure platform-wide options: AI model configuration, default coaching parameters, notification settings, security policies, and feature flags. Settings marked as <strong>secret</strong> (e.g., API keys) are stored encrypted.</p>
+
+      <h3 id="data-ingestion">4.10 Data Ingestion</h3>
+      <p>Navigate to <strong>Data Ingestion</strong> to manage health data sources (Fitbit, Garmin, Apple Health, CSV uploads).</p>
+      <div class="card" style="background: var(--gray-50); font-family: monospace; font-size:13px;">
+        <div style="font-weight:600; margin-bottom:8px; font-family: sans-serif;">Example &mdash; Ingestion Job</div>
+        <div>Job #42 &mdash; Fitbit Sync</div>
+        <div>&nbsp; Status: &nbsp;&nbsp;&nbsp; <span class="badge badge-success">completed</span></div>
+        <div>&nbsp; Started: &nbsp;&nbsp; 2026-02-22 10:30:00</div>
+        <div>&nbsp; Duration: &nbsp; 45 seconds</div>
+        <div>&nbsp; Users: &nbsp;&nbsp;&nbsp;&nbsp; 12 processed</div>
+        <div>&nbsp; Inserted: &nbsp; 1,847 rows</div>
+        <div>&nbsp; Updated: &nbsp;&nbsp; 234 rows</div>
+        <div>&nbsp; Errors: &nbsp;&nbsp;&nbsp; 0</div>
+      </div>
+    </section>
+
+    <hr>
+
+    <!-- ════════════════════════════════════════════════════════════════ -->
+    <!-- 5. MOBILE APP GUIDE -->
+    <!-- ════════════════════════════════════════════════════════════════ -->
+    <section id="mobile-app">
+      <h2>5. Mobile App Guide</h2>
+      <p>The mobile app is built with Flutter and available for iOS and Android.</p>
+
+      <h3 id="mobile-onboarding">5.1 Onboarding</h3>
+      <p>First-time users go through a guided setup:</p>
+      <ol class="steps">
+        <li><strong>Welcome</strong> &mdash; Introduction to the platform</li>
+        <li><strong>Personal Info</strong> &mdash; Name, age, gender, height, weight</li>
+        <li><strong>Fitness Assessment</strong> &mdash; Current fitness level, exercise frequency</li>
+        <li><strong>Goal Setting</strong> &mdash; Choose goals (lose weight, build muscle, improve endurance, etc.)</li>
+        <li><strong>Data Collection</strong> &mdash; Connect a wearable device OR choose manual data entry</li>
+        <li><strong>Permissions</strong> &mdash; Notification preferences</li>
+      </ol>
+      <div class="callout callout-warning">
+        <strong>Note</strong>
+        After onboarding, registration goes to <strong>pending</strong> status until approved by an admin.
+      </div>
+
+      <h3 id="mobile-nav">5.2 Navigation</h3>
+      <div class="mobile-nav">
+        <div class="tab active">Home</div>
+        <div class="tab">Workouts</div>
+        <div class="tab">Coach</div>
+        <div class="tab">Progress</div>
+        <div class="tab">Profile</div>
+      </div>
+
+      <h4>Home Screen</h4>
+      <ul>
+        <li>Daily check-in card</li>
+        <li>Health summary (steps, sleep, heart rate)</li>
+        <li>Today's scheduled workout</li>
+        <li>Weekly overview chart</li>
+        <li>Motivational quote</li>
+        <li>Quick action grid (Log Workout, Chat with Coach, View Progress, etc.)</li>
+      </ul>
+
+      <h3 id="mobile-workouts">5.3 Workouts</h3>
+      <p>Browse workouts by type (Strength, Cardio, Flexibility, Sports), view exercise library with instructions, and follow AI-generated personalized plans.</p>
+
+      <h4>Active Workout Tracking</h4>
+      <ol class="steps">
+        <li>Select a workout from your plan and tap <strong>[Start Workout]</strong>.</li>
+        <li>Full-screen workout mode: exercise name, set/rep counter, rest timer, skip or swap exercises.</li>
+        <li>Tap <strong>[Complete Workout]</strong> to see your summary.</li>
+      </ol>
+
+      <div class="card" style="background: var(--secondary-light);">
+        <div class="card-header">Workout Summary</div>
+        <div class="grid-2" style="grid-template-columns: 1fr 1fr 1fr 1fr; gap:8px; margin:0;">
+          <div style="text-align:center;"><div style="font-weight:700; font-size:20px;">45</div><div style="font-size:12px; color:var(--gray-500);">Minutes</div></div>
+          <div style="text-align:center;"><div style="font-weight:700; font-size:20px;">8</div><div style="font-size:12px; color:var(--gray-500);">Exercises</div></div>
+          <div style="text-align:center;"><div style="font-weight:700; font-size:20px;">12,450</div><div style="font-size:12px; color:var(--gray-500);">lbs Volume</div></div>
+          <div style="text-align:center;"><div style="font-weight:700; font-size:20px;">~320</div><div style="font-size:12px; color:var(--gray-500);">Calories</div></div>
+        </div>
+      </div>
+
+      <h3 id="mobile-coach">5.4 Coach (Chat)</h3>
+      <p>Same AI coaching as the web app, with added mobile features:</p>
+      <ul>
+        <li><strong>Voice input</strong> &mdash; Tap and speak (speech-to-text)</li>
+        <li><strong>Voice output</strong> &mdash; AI reads responses aloud (text-to-speech)</li>
+        <li><strong>Quick suggestions</strong> &mdash; Tap chips for common questions</li>
+        <li><strong>Chat history</strong> &mdash; Browse past conversations</li>
+        <li><strong>Recommendation cards</strong> &mdash; Save to plans with one tap</li>
+      </ul>
+
+      <h3 id="mobile-progress">5.5 Progress</h3>
+      <table>
+        <thead><tr><th>Tab</th><th>What It Shows</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Overview</strong></td><td>Summary of all metrics, achievement badges, streak counter</td></tr>
+          <tr><td><strong>Workouts</strong></td><td>Workout frequency, type distribution pie chart</td></tr>
+          <tr><td><strong>Health</strong></td><td>Steps, heart rate, sleep quality trends</td></tr>
+          <tr><td><strong>Nutrition</strong></td><td>Macro tracking (protein, carbs, fat)</td></tr>
+          <tr><td><strong>Weight</strong></td><td>Weight progress chart with trend line</td></tr>
+        </tbody>
+      </table>
+
+      <h4>5.6 Profile</h4>
+      <p>Edit personal information, manage connected devices (Fitbit, Apple Watch, Garmin, Samsung), set goals and preferences, view plans, notification settings, and help &amp; support.</p>
+    </section>
+
+    <hr>
+
+    <!-- ════════════════════════════════════════════════════════════════ -->
+    <!-- 6. API REFERENCE -->
+    <!-- ════════════════════════════════════════════════════════════════ -->
+    <section id="api-reference">
+      <h2>6. API Reference Quick Start</h2>
+      <p>All API calls go through the gateway at <code>https://api-gateway-yjrdr7yzwa-uc.a.run.app</code>.</p>
+      <p><strong>Authentication:</strong> Include a Firebase ID token in the <code>Authorization</code> header:</p>
+      <pre><code>Authorization: Bearer &lt;firebase-id-token&gt;</code></pre>
+
+      <h4>Get Token (browser console while signed in)</h4>
+      <pre><code>const token = await firebase.auth().currentUser.getIdToken(true);
+console.log(token);</code></pre>
+
+      <h4>User Profile</h4>
+      <pre><code><span class="code-comment"># Get your profile</span>
+curl -H <span class="code-string">"Authorization: Bearer $TOKEN"</span> \
+  https://api-gateway-yjrdr7yzwa-uc.a.run.app/api/v1/users/{user_id}
+
+<span class="code-comment"># Expected response:</span>
+{
+  <span class="code-key">"id"</span>: <span class="code-string">"abc123"</span>,
+  <span class="code-key">"email"</span>: <span class="code-string">"user@example.com"</span>,
+  <span class="code-key">"display_name"</span>: <span class="code-string">"John Doe"</span>,
+  <span class="code-key">"role"</span>: <span class="code-string">"user"</span>,
+  <span class="code-key">"fitness_level"</span>: <span class="code-string">"intermediate"</span>,
+  <span class="code-key">"registration_status"</span>: <span class="code-string">"active"</span>,
+  <span class="code-key">"subscription_tier"</span>: <span class="code-string">"free"</span>
+}</code></pre>
+
+      <h4>Send a Coaching Message</h4>
+      <pre><code>curl -X POST \
+  -H <span class="code-string">"Authorization: Bearer $TOKEN"</span> \
+  -H <span class="code-string">"Content-Type: application/json"</span> \
+  -d <span class="code-string">'{"message": "Suggest a 30-minute HIIT workout"}'</span> \
+  https://api-gateway-yjrdr7yzwa-uc.a.run.app/api/v1/chat/{user_id}/message
+
+<span class="code-comment"># Expected response:</span>
+{
+  <span class="code-key">"message_id"</span>: <span class="code-string">"msg-456"</span>,
+  <span class="code-key">"conversation_id"</span>: <span class="code-string">"conv-789"</span>,
+  <span class="code-key">"content"</span>: <span class="code-string">"Here is a 30-minute HIIT workout..."</span>,
+  <span class="code-key">"model"</span>: <span class="code-string">"gemini-1.5-pro"</span>,
+  <span class="code-key">"confidence"</span>: 0.92,
+  <span class="code-key">"recommendations"</span>: [...],
+  <span class="code-key">"rules_triggered"</span>: [...]
+}</code></pre>
+
+      <h4>Get Health Data</h4>
+      <pre><code>curl -H <span class="code-string">"Authorization: Bearer $TOKEN"</span> \
+  <span class="code-string">"https://api-gateway-yjrdr7yzwa-uc.a.run.app/api/v1/health/{user_id}/summary?period=7d"</span>
+
+<span class="code-comment"># Expected response:</span>
+{
+  <span class="code-key">"period"</span>: <span class="code-string">"7d"</span>,
+  <span class="code-key">"steps"</span>: {<span class="code-key">"average"</span>: 8234, <span class="code-key">"trend"</span>: <span class="code-string">"increasing"</span>, <span class="code-key">"change_pct"</span>: 12.3},
+  <span class="code-key">"sleep"</span>: {<span class="code-key">"average_hours"</span>: 7.2, <span class="code-key">"trend"</span>: <span class="code-string">"stable"</span>, <span class="code-key">"change_pct"</span>: 0.5},
+  <span class="code-key">"heart_rate"</span>: {<span class="code-key">"resting_avg"</span>: 62, <span class="code-key">"trend"</span>: <span class="code-string">"decreasing"</span>, <span class="code-key">"change_pct"</span>: -2.1}
+}</code></pre>
+
+      <h4>Admin &mdash; List Users</h4>
+      <pre><code>curl -H <span class="code-string">"Authorization: Bearer $TOKEN"</span> \
+  <span class="code-string">"https://api-gateway-yjrdr7yzwa-uc.a.run.app/api/v1/admin/users?status=pending&amp;page=1&amp;limit=10"</span>
+
+<span class="code-comment"># Expected response:</span>
+{
+  <span class="code-key">"users"</span>: [
+    {
+      <span class="code-key">"id"</span>: <span class="code-string">"user-001"</span>,
+      <span class="code-key">"email"</span>: <span class="code-string">"newuser@example.com"</span>,
+      <span class="code-key">"display_name"</span>: <span class="code-string">"New User"</span>,
+      <span class="code-key">"registration_status"</span>: <span class="code-string">"pending"</span>,
+      <span class="code-key">"created_at"</span>: <span class="code-string">"2026-02-22T08:30:00Z"</span>
+    }
+  ],
+  <span class="code-key">"total"</span>: 8,
+  <span class="code-key">"page"</span>: 1,
+  <span class="code-key">"limit"</span>: 10
+}</code></pre>
+
+      <h4>Admin &mdash; Approve a User</h4>
+      <pre><code>curl -X PUT \
+  -H <span class="code-string">"Authorization: Bearer $TOKEN"</span> \
+  -H <span class="code-string">"Content-Type: application/json"</span> \
+  -d <span class="code-string">'{"registration_status": "active"}'</span> \
+  https://api-gateway-yjrdr7yzwa-uc.a.run.app/api/v1/admin/users/{user_id}
+
+<span class="code-comment"># Expected response:</span>
+{
+  <span class="code-key">"id"</span>: <span class="code-string">"user-001"</span>,
+  <span class="code-key">"registration_status"</span>: <span class="code-string">"active"</span>,
+  <span class="code-key">"approved_at"</span>: <span class="code-string">"2026-02-22T10:15:00Z"</span>,
+  <span class="code-key">"approved_by"</span>: <span class="code-string">"admin-abc"</span>
+}</code></pre>
+    </section>
+
+    <hr>
+
+    <!-- ════════════════════════════════════════════════════════════════ -->
+    <!-- 7. TROUBLESHOOTING -->
+    <!-- ════════════════════════════════════════════════════════════════ -->
+    <section id="troubleshooting">
+      <h2>7. Troubleshooting</h2>
+
+      <div class="callout callout-warning">
+        <strong>"Registration Pending" screen after signing up</strong>
+        This is expected. A super_admin must approve your registration. Contact your administrator.
+      </div>
+
+      <div class="callout callout-danger">
+        <strong>"Network Error" on all endpoints</strong>
+        Check that the API gateway is running: visit <code>https://api-gateway-yjrdr7yzwa-uc.a.run.app/health</code>.<br>
+        Expected response: <code>{"status":"healthy","service":"api-gateway"}</code><br>
+        If unhealthy, check Cloud Run service status in GCP Console.
+      </div>
+
+      <div class="callout callout-danger">
+        <strong>"INSUFFICIENT_PERMISSION" on Firebase Auth</strong>
+        The Cloud Run service account needs the <code>roles/firebaseauth.admin</code> IAM role:
+      </div>
+      <pre><code>gcloud projects add-iam-policy-binding PROJECT_ID \
+  --member=<span class="code-string">"serviceAccount:SERVICE_ACCOUNT_EMAIL"</span> \
+  --role=<span class="code-string">"roles/firebaseauth.admin"</span></code></pre>
+
+      <div class="callout callout-warning">
+        <strong>Services showing "unreachable" in System Health</strong>
+        Ensure all service URL environment variables are set on the admin-service. Required: <code>USER_SERVICE_URL</code>, <code>HEALTH_SERVICE_URL</code>, <code>COACHING_SERVICE_URL</code>, <code>CHAT_SERVICE_URL</code>, <code>VOICE_SERVICE_URL</code>, <code>ML_PREDICTION_SERVICE_URL</code>, <code>KNOWLEDGE_SERVICE_URL</code>, <code>RULES_SERVICE_URL</code>.
+      </div>
+
+      <div class="callout callout-danger">
+        <strong>502 Bad Gateway on specific endpoints</strong>
+        Check that the target service is running and review its logs. Common cause: missing database tables &mdash; run pending migrations.
+      </div>
+      <pre><code><span class="code-comment"># Check current migration version (via Cloud SQL Proxy)</span>
+psql -h 127.0.0.1 -p 5433 -U fitness_coach_user -d fitness_coach \
+  -c <span class="code-string">"SELECT version_num FROM alembic_version"</span>
+
+<span class="code-comment"># Run pending migrations</span>
+DATABASE_PASSWORD=$(gcloud secrets versions access latest \
+  --secret=database-password --project=PROJECT_ID) \
+  alembic upgrade head</code></pre>
+
+      <div class="callout callout-info">
+        <strong>Voice features not working</strong>
+        Ensure the browser has microphone permissions enabled. Voice Service requires Google Cloud Speech-to-Text and Text-to-Speech APIs to be enabled on the project.
+      </div>
+    </section>
+
+    <hr>
+
+    <!-- ════════════════════════════════════════════════════════════════ -->
+    <!-- QUICK REFERENCE -->
+    <!-- ════════════════════════════════════════════════════════════════ -->
+    <section id="quick-reference">
+      <h2>Quick Reference</h2>
+
+      <h4>Production</h4>
+      <table>
+        <thead><tr><th>Resource</th><th>URL</th></tr></thead>
+        <tbody>
+          <tr><td>Web App</td><td><code>https://ai-fitness-coach-prod.web.app</code></td></tr>
+          <tr><td>API Gateway</td><td><code>https://api-gateway-yjrdr7yzwa-uc.a.run.app</code></td></tr>
+          <tr><td>API Health Check</td><td><code>https://api-gateway-yjrdr7yzwa-uc.a.run.app/health</code></td></tr>
+          <tr><td>GCP Console</td><td><code>https://console.cloud.google.com/run?project=ai-fitness-coach-prod</code></td></tr>
+          <tr><td>Firebase Console</td><td><code>https://console.firebase.google.com/project/ai-fitness-coach-prod</code></td></tr>
+        </tbody>
+      </table>
+
+      <h4>Local Development</h4>
+      <table>
+        <thead><tr><th>Resource</th><th>URL</th></tr></thead>
+        <tbody>
+          <tr><td>Web App</td><td><code>http://localhost:3001</code></td></tr>
+          <tr><td>Firebase Emulator UI</td><td><code>http://localhost:9099</code></td></tr>
+          <tr><td>pgAdmin</td><td><code>http://localhost:5050</code></td></tr>
+          <tr><td>API Gateway</td><td><code>http://localhost:8080</code></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <div style="text-align:center; padding:40px 0 0; color:var(--gray-400); font-size:13px;">
+      AI Fitness Coach &mdash; Application Guide &mdash; Generated February 2026
+    </div>
+  </main>
+</div>
+
+</body>
+</html>

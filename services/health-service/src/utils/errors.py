@@ -1,0 +1,96 @@
+"""Custom error classes and exception handlers for the Health Service."""
+
+from fastapi import Request
+from fastapi.responses import JSONResponse
+
+from src.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+
+class ServiceError(Exception):
+    """Base exception for service-level errors.
+
+    Attributes:
+        code: Machine-readable error code (e.g., "METRIC_NOT_FOUND").
+        message: Human-readable error message.
+        status_code: HTTP status code to return.
+    """
+
+    def __init__(self, code: str, message: str, status_code: int = 400):
+        self.code = code
+        self.message = message
+        self.status_code = status_code
+        super().__init__(message)
+
+
+class NotFoundError(ServiceError):
+    """Resource not found error."""
+
+    def __init__(self, resource: str, resource_id: str):
+        super().__init__(
+            code=f"{resource.upper()}_NOT_FOUND",
+            message=f"{resource} with id '{resource_id}' not found",
+            status_code=404,
+        )
+
+
+class AuthorizationError(ServiceError):
+    """Authorization error when user lacks permission."""
+
+    def __init__(self, message: str = "You do not have permission to access this resource"):
+        super().__init__(
+            code="FORBIDDEN",
+            message=message,
+            status_code=403,
+        )
+
+
+class ValidationError(ServiceError):
+    """Validation error for invalid request data."""
+
+    def __init__(self, message: str):
+        super().__init__(
+            code="VALIDATION_ERROR",
+            message=message,
+            status_code=422,
+        )
+
+
+async def service_error_handler(request: Request, exc: ServiceError) -> JSONResponse:
+    """Handle ServiceError exceptions and return structured JSON responses."""
+    logger.warning(
+        "Service error",
+        error_code=exc.code,
+        error_message=exc.message,
+        status_code=exc.status_code,
+        path=str(request.url.path),
+    )
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "error": {
+                "code": exc.code,
+                "message": exc.message,
+            }
+        },
+    )
+
+
+async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Handle uncaught exceptions and return a generic error response."""
+    logger.error(
+        "Unhandled exception",
+        error=str(exc),
+        error_type=type(exc).__name__,
+        path=str(request.url.path),
+    )
+    return JSONResponse(
+        status_code=500,
+        content={
+            "error": {
+                "code": "INTERNAL_ERROR",
+                "message": "An unexpected error occurred",
+            }
+        },
+    )

@@ -1,0 +1,23 @@
+{
+  "device_type": "apple_watch",
+  "folder_name": "AppleWatch",
+  "user_id_columns": ["user_id", "Id", "id"],
+  "auto_export_prefix": "HealthAutoExport",
+  "healthkit_type_map": {
+    "HKQuantityTypeIdentifierStepCount": "daily_activity",
+    "HKQuantityTypeIdentifierDistanceWalkingRunning": "daily_activity",
+    "HKQuantityTypeIdentifierActiveEnergyBurned": "daily_activity",
+    "HKQuantityTypeIdentifierBasalEnergyBurned": "daily_activity",
+    "HKQuantityTypeIdentifierHeartRate": "heartrate",
+    "HKQuantityTypeIdentifierBodyMass": "weight_log",
+    "HKQuantityTypeIdentifierBodyMassIndex": "weight_log",
+    "HKQuantityTypeIdentifierBodyFatPercentage": "weight_log",
+    "HKCategoryTypeIdentifierSleepAnalysis": "sleep_daily"
+  },
+  "known_export_files": [
+    "HealthExport.csv",
+    "export.csv",
+    "Health Data.csv",
+    "apple_health_export.csv"
+  ]
+}

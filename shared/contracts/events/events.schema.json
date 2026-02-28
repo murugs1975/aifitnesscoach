@@ -1,0 +1,408 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AI Fitness Coach Event Schemas",
+  "description": "Pub/Sub event schemas for inter-service communication",
+  "definitions": {
+    "BaseEvent": {
+      "type": "object",
+      "required": ["eventId", "eventType", "timestamp", "source"],
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Unique event identifier"
+        },
+        "eventType": {
+          "type": "string",
+          "description": "Type of event"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO 8601 timestamp"
+        },
+        "source": {
+          "type": "string",
+          "description": "Service that emitted the event"
+        },
+        "correlationId": {
+          "type": "string",
+          "description": "Optional correlation ID for tracing"
+        }
+      }
+    },
+    "UserCreatedEvent": {
+      "allOf": [
+        { "$ref": "#/definitions/BaseEvent" },
+        {
+          "type": "object",
+          "required": ["payload"],
+          "properties": {
+            "eventType": { "const": "user.created" },
+            "payload": {
+              "type": "object",
+              "required": ["userId", "email"],
+              "properties": {
+                "userId": { "type": "string" },
+                "email": { "type": "string", "format": "email" },
+                "displayName": { "type": "string" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "UserDeletedEvent": {
+      "allOf": [
+        { "$ref": "#/definitions/BaseEvent" },
+        {
+          "type": "object",
+          "required": ["payload"],
+          "properties": {
+            "eventType": { "const": "user.deleted" },
+            "payload": {
+              "type": "object",
+              "required": ["userId"],
+              "properties": {
+                "userId": { "type": "string" },
+                "scheduledPurgeAt": { "type": "string", "format": "date-time" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "DeviceLinkedEvent": {
+      "allOf": [
+        { "$ref": "#/definitions/BaseEvent" },
+        {
+          "type": "object",
+          "required": ["payload"],
+          "properties": {
+            "eventType": { "const": "device.linked" },
+            "payload": {
+              "type": "object",
+              "required": ["userId", "deviceId", "provider"],
+              "properties": {
+                "userId": { "type": "string" },
+                "deviceId": { "type": "string" },
+                "provider": {
+                  "type": "string",
+                  "enum": ["fitbit", "apple_health", "google_fit"]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "HealthSyncCompletedEvent": {
+      "allOf": [
+        { "$ref": "#/definitions/BaseEvent" },
+        {
+          "type": "object",
+          "required": ["payload"],
+          "properties": {
+            "eventType": { "const": "health.sync.completed" },
+            "payload": {
+              "type": "object",
+              "required": ["userId", "provider", "metricsCount"],
+              "properties": {
+                "userId": { "type": "string" },
+                "provider": { "type": "string" },
+                "metricsCount": { "type": "integer" },
+                "syncedFrom": { "type": "string", "format": "date-time" },
+                "syncedTo": { "type": "string", "format": "date-time" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "WorkoutCompletedEvent": {
+      "allOf": [
+        { "$ref": "#/definitions/BaseEvent" },
+        {
+          "type": "object",
+          "required": ["payload"],
+          "properties": {
+            "eventType": { "const": "workout.completed" },
+            "payload": {
+              "type": "object",
+              "required": ["userId", "workoutId", "workoutType"],
+              "properties": {
+                "userId": { "type": "string" },
+                "workoutId": { "type": "string" },
+                "workoutType": { "type": "string" },
+                "durationMinutes": { "type": "integer" },
+                "caloriesBurned": { "type": "integer" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "NotificationEvent": {
+      "allOf": [
+        { "$ref": "#/definitions/BaseEvent" },
+        {
+          "type": "object",
+          "required": ["payload"],
+          "properties": {
+            "eventType": { "const": "notification.send" },
+            "payload": {
+              "type": "object",
+              "required": ["userId", "notificationType", "channel"],
+              "properties": {
+                "userId": { "type": "string" },
+                "notificationType": {
+                  "type": "string",
+                  "enum": ["workout_reminder", "meal_reminder", "achievement", "weekly_report", "system"]
+                },
+                "channel": {
+                  "type": "string",
+                  "enum": ["push", "email", "both"]
+                },
+                "title": { "type": "string" },
+                "body": { "type": "string" },
+                "data": { "type": "object" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "AnalyticsEvent": {
+      "allOf": [
+        { "$ref": "#/definitions/BaseEvent" },
+        {
+          "type": "object",
+          "required": ["payload"],
+          "properties": {
+            "eventType": { "const": "analytics.track" },
+            "payload": {
+              "type": "object",
+              "required": ["userId", "eventName"],
+              "properties": {
+                "userId": { "type": "string" },
+                "eventName": { "type": "string" },
+                "properties": { "type": "object" },
+                "sessionId": { "type": "string" },
+                "platform": {
+                  "type": "string",
+                  "enum": ["ios", "android", "web"]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "KnowledgeDocumentUploadedEvent": {
+      "allOf": [
+        { "$ref": "#/definitions/BaseEvent" },
+        {
+          "type": "object",
+          "required": ["payload"],
+          "properties": {
+            "eventType": { "const": "knowledge.document.uploaded" },
+            "payload": {
+              "type": "object",
+              "required": ["documentId", "filename", "category", "uploadedBy"],
+              "properties": {
+                "documentId": { "type": "string" },
+                "filename": { "type": "string" },
+                "contentType": { "type": "string" },
+                "category": {
+                  "type": "string",
+                  "enum": ["exercise", "nutrition", "recovery", "general"]
+                },
+                "fileSize": { "type": "integer" },
+                "uploadedBy": { "type": "string" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "KnowledgeDocumentIndexedEvent": {
+      "allOf": [
+        { "$ref": "#/definitions/BaseEvent" },
+        {
+          "type": "object",
+          "required": ["payload"],
+          "properties": {
+            "eventType": { "const": "knowledge.document.indexed" },
+            "payload": {
+              "type": "object",
+              "required": ["documentId", "chunkCount"],
+              "properties": {
+                "documentId": { "type": "string" },
+                "chunkCount": { "type": "integer" },
+                "indexingTimeMs": { "type": "integer" },
+                "totalTokens": { "type": "integer" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "KnowledgeDocumentDeletedEvent": {
+      "allOf": [
+        { "$ref": "#/definitions/BaseEvent" },
+        {
+          "type": "object",
+          "required": ["payload"],
+          "properties": {
+            "eventType": { "const": "knowledge.document.deleted" },
+            "payload": {
+              "type": "object",
+              "required": ["documentId", "deletedBy"],
+              "properties": {
+                "documentId": { "type": "string" },
+                "deletedBy": { "type": "string" },
+                "reason": { "type": "string" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "CoachingAIResponseGeneratedEvent": {
+      "allOf": [
+        { "$ref": "#/definitions/BaseEvent" },
+        {
+          "type": "object",
+          "required": ["payload"],
+          "properties": {
+            "eventType": { "const": "coaching.ai.response.generated" },
+            "payload": {
+              "type": "object",
+              "required": ["responseId", "userId", "contextType"],
+              "properties": {
+                "responseId": { "type": "string" },
+                "userId": { "type": "string" },
+                "contextType": {
+                  "type": "string",
+                  "enum": ["workout", "nutrition", "recovery", "general"]
+                },
+                "rulesApplied": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                },
+                "mlInsightsUsed": { "type": "boolean" },
+                "ragSourcesCount": { "type": "integer" },
+                "confidenceScore": { "type": "number" },
+                "responseTimeMs": { "type": "integer" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "CoachingAIFeedbackSubmittedEvent": {
+      "allOf": [
+        { "$ref": "#/definitions/BaseEvent" },
+        {
+          "type": "object",
+          "required": ["payload"],
+          "properties": {
+            "eventType": { "const": "coaching.ai.feedback.submitted" },
+            "payload": {
+              "type": "object",
+              "required": ["responseId", "rating", "wasHelpful"],
+              "properties": {
+                "responseId": { "type": "string" },
+                "userId": { "type": "string" },
+                "rating": {
+                  "type": "string",
+                  "enum": ["excellent", "good", "neutral", "poor", "very_poor"]
+                },
+                "wasHelpful": { "type": "boolean" },
+                "wasAccurate": { "type": "boolean" },
+                "wasActionable": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "RulesCreatedEvent": {
+      "allOf": [
+        { "$ref": "#/definitions/BaseEvent" },
+        {
+          "type": "object",
+          "required": ["payload"],
+          "properties": {
+            "eventType": { "const": "rules.created" },
+            "payload": {
+              "type": "object",
+              "required": ["ruleId", "name", "category", "createdBy"],
+              "properties": {
+                "ruleId": { "type": "string" },
+                "name": { "type": "string" },
+                "category": {
+                  "type": "string",
+                  "enum": ["health_constraints", "safety_rules", "personalization_rules", "nutrition_rules"]
+                },
+                "priority": { "type": "integer" },
+                "createdBy": { "type": "string" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "RulesUpdatedEvent": {
+      "allOf": [
+        { "$ref": "#/definitions/BaseEvent" },
+        {
+          "type": "object",
+          "required": ["payload"],
+          "properties": {
+            "eventType": { "const": "rules.updated" },
+            "payload": {
+              "type": "object",
+              "required": ["ruleId", "updatedBy", "version"],
+              "properties": {
+                "ruleId": { "type": "string" },
+                "name": { "type": "string" },
+                "updatedBy": { "type": "string" },
+                "version": { "type": "integer" },
+                "changedFields": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "RulesActivatedEvent": {
+      "allOf": [
+        { "$ref": "#/definitions/BaseEvent" },
+        {
+          "type": "object",
+          "required": ["payload"],
+          "properties": {
+            "eventType": { "const": "rules.activated" },
+            "payload": {
+              "type": "object",
+              "required": ["ruleId", "activatedBy"],
+              "properties": {
+                "ruleId": { "type": "string" },
+                "name": { "type": "string" },
+                "previousStatus": {
+                  "type": "string",
+                  "enum": ["draft", "active", "inactive"]
+                },
+                "activatedBy": { "type": "string" }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

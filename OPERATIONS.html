@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Fitness Coach — Operations &amp; Management Guide</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --text: #1a1a2e;
+      --heading: #16213e;
+      --accent: #0f3460;
+      --link: #1a73e8;
+      --border: #dee2e6;
+      --code-bg: #f4f5f7;
+      --table-stripe: #f8f9fa;
+      --table-header: #e9ecef;
+      --info-bg: #e8f4fd;
+      --info-border: #90caf9;
+      --warn-bg: #fff8e1;
+      --warn-border: #ffe082;
+      --tag-admin: #d32f2f;
+      --tag-user: #388e3c;
+      --tag-mod: #f57c00;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      line-height: 1.7;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 2rem 2.5rem 4rem;
+    }
+    h1 {
+      font-size: 2rem;
+      color: var(--heading);
+      border-bottom: 3px solid var(--accent);
+      padding-bottom: 0.5rem;
+      margin-bottom: 0.25rem;
+    }
+    h2 {
+      font-size: 1.5rem;
+      color: var(--accent);
+      margin-top: 3rem;
+      margin-bottom: 1rem;
+      padding-bottom: 0.3rem;
+      border-bottom: 1px solid var(--border);
+    }
+    h3 {
+      font-size: 1.15rem;
+      color: var(--heading);
+      margin-top: 1.8rem;
+      margin-bottom: 0.6rem;
+    }
+    h4 {
+      font-size: 1rem;
+      color: #444;
+      margin-top: 1.3rem;
+      margin-bottom: 0.5rem;
+    }
+    p, li { margin-bottom: 0.5rem; }
+    ul, ol { padding-left: 1.5rem; margin-bottom: 1rem; }
+    a { color: var(--link); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .meta {
+      color: #666;
+      font-size: 0.9rem;
+      margin-bottom: 2rem;
+    }
+    .meta code { background: var(--code-bg); padding: 0.15rem 0.4rem; border-radius: 3px; font-size: 0.85rem; }
+    code {
+      font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+      font-size: 0.88em;
+      background: var(--code-bg);
+      padding: 0.15rem 0.35rem;
+      border-radius: 3px;
+    }
+    pre {
+      background: #1e1e2e;
+      color: #cdd6f4;
+      padding: 1rem 1.25rem;
+      border-radius: 6px;
+      overflow-x: auto;
+      margin: 0.8rem 0 1.2rem;
+      font-size: 0.85rem;
+      line-height: 1.55;
+    }
+    pre code {
+      background: none;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+    .comment { color: #6c7086; }
+    .cmd { color: #89b4fa; }
+    .flag { color: #a6e3a1; }
+    .string { color: #f9e2af; }
+    .var { color: #cba6f7; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.8rem 0 1.2rem;
+      font-size: 0.9rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.5rem 0.75rem;
+      text-align: left;
+    }
+    th {
+      background: var(--table-header);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    tr:nth-child(even) { background: var(--table-stripe); }
+    .url-table td:nth-child(2) { font-family: monospace; font-size: 0.85rem; }
+    blockquote {
+      border-left: 4px solid var(--info-border);
+      background: var(--info-bg);
+      padding: 0.75rem 1rem;
+      margin: 1rem 0;
+      border-radius: 0 4px 4px 0;
+      font-size: 0.9rem;
+    }
+    .warn {
+      border-left-color: var(--warn-border);
+      background: var(--warn-bg);
+    }
+    .tag {
+      display: inline-block;
+      padding: 0.1rem 0.5rem;
+      border-radius: 3px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #fff;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .tag-super-admin { background: var(--tag-admin); }
+    .tag-admin { background: var(--tag-mod); }
+    .tag-user { background: var(--tag-user); }
+    .password-box {
+      display: inline-block;
+      background: #fff3e0;
+      border: 1px solid #ffcc80;
+      padding: 0.3rem 0.7rem;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+    hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+    .toc {
+      background: var(--table-stripe);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1.2rem 1.5rem;
+      margin: 1.5rem 0;
+    }
+    .toc ol { margin-bottom: 0; }
+    .toc li { margin-bottom: 0.25rem; }
+    .arch-diagram {
+      background: #1e1e2e;
+      color: #89dceb;
+      padding: 1.2rem 1.5rem;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 0.82rem;
+      line-height: 1.4;
+      overflow-x: auto;
+      white-space: pre;
+      margin: 0.8rem 0 1.2rem;
+    }
+    @media print {
+      body { max-width: 100%; padding: 1rem; }
+      pre { white-space: pre-wrap; word-break: break-all; }
+      h2 { page-break-before: always; }
+      h2:first-of-type { page-break-before: avoid; }
+    }
+    @media (max-width: 768px) {
+      body { padding: 1rem; }
+      table { font-size: 0.8rem; }
+      th, td { padding: 0.35rem 0.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<h1>AI Fitness Coach — Operations &amp; Management Guide</h1>
+<p class="meta">
+  <strong>Project:</strong> <code>ai-fitness-coach-prod</code> &nbsp;|&nbsp;
+  <strong>Region:</strong> <code>us-central1</code> &nbsp;|&nbsp;
+  <strong>Last updated:</strong> 2026-02-22
+</p>
+
+<hr>
+
+<!-- ================================================================== -->
+<h2>Application URLs</h2>
+
+<table class="url-table">
+  <tr><th>Environment</th><th>URL</th></tr>
+  <tr><td><strong>Web App (Production)</strong></td><td><a href="https://ai-fitness-coach-prod.web.app">https://ai-fitness-coach-prod.web.app</a></td></tr>
+  <tr><td><strong>API Gateway (Production)</strong></td><td><a href="https://api-gateway-yjrdr7yzwa-uc.a.run.app">https://api-gateway-yjrdr7yzwa-uc.a.run.app</a></td></tr>
+</table>
+
+<hr>
+
+<!-- ================================================================== -->
+<h2 id="getting-started">Getting Started in Production</h2>
+
+<p>New user registrations require admin approval. In a fresh deployment with no admin user, follow these steps to bootstrap the first super_admin.</p>
+
+<h3>Option A — Bootstrap Script (recommended)</h3>
+<p>Creates a new Firebase Auth user and PostgreSQL record as super_admin directly from the command line. No web UI registration needed.</p>
+
+<p><strong>Prerequisites:</strong> Cloud SQL Proxy + GCP credentials on your local machine.</p>
+
+<pre><code><span class="comment"># Terminal 1: Start Cloud SQL Proxy</span>
+<span class="cmd">cloud-sql-proxy</span> <span class="string">"ai-fitness-coach-prod:us-central1:ai-fitness-coach-prod-postgres"</span> <span class="flag">--port</span>=5433
+
+<span class="comment"># Terminal 2: Install dependencies and run the bootstrap script</span>
+<span class="cmd">pip</span> install firebase-admin psycopg2-binary
+
+<span class="var">DATABASE_PASSWORD</span>=$(<span class="cmd">gcloud</span> secrets versions access latest <span class="flag">--secret</span>=database-password <span class="flag">--project</span>=ai-fitness-coach-prod) \
+  <span class="cmd">python</span> infrastructure/scripts/bootstrap-admin.py \
+    <span class="flag">--email</span> your-email@example.com \
+    <span class="flag">--create</span> \
+    <span class="flag">--password</span> <span class="string">"YourSecurePassword123!"</span> \
+    <span class="flag">--display-name</span> <span class="string">"Your Name"</span></code></pre>
+
+<p>Once complete, sign in at <a href="https://ai-fitness-coach-prod.web.app">https://ai-fitness-coach-prod.web.app</a> with the email and password you provided. You will have full super_admin access immediately.</p>
+
+<blockquote>
+  <strong>Tip:</strong> The script also supports promoting an existing registered user (omit <code>--create</code>):
+  <pre><code><span class="cmd">python</span> infrastructure/scripts/bootstrap-admin.py <span class="flag">--email</span> existing-user@example.com</code></pre>
+</blockquote>
+
+<h3>Option B — Bootstrap API Endpoint</h3>
+<p>If you prefer to use the web UI, you can register first and then promote yourself via the API.</p>
+
+<ol>
+  <li><strong>Register</strong> at <a href="https://ai-fitness-coach-prod.web.app">https://ai-fitness-coach-prod.web.app</a> — after registration you will be signed out automatically.</li>
+  <li><strong>Sign in</strong> with your email and password. The app will show a "Registration Pending" screen — this is expected.</li>
+  <li>While on that screen, open the browser developer console (F12) and run:</li>
+</ol>
+
+<pre><code><span class="comment">// Get your Firebase ID token (you must be signed in for this to work)</span>
+<span class="cmd">const</span> token = <span class="cmd">await</span> firebase.auth().currentUser.getIdToken(<span class="flag">true</span>);
+console.log(token);</code></pre>
+
+<ol start="4">
+  <li>Call the bootstrap endpoint with curl:</li>
+</ol>
+
+<pre><code><span class="cmd">curl</span> -X POST https://api-gateway-yjrdr7yzwa-uc.a.run.app/api/v1/admin/users/bootstrap \
+  <span class="flag">-H</span> <span class="string">"Authorization: Bearer &lt;PASTE_TOKEN_HERE&gt;"</span></code></pre>
+
+<p>If successful, you get a 200 response with <code>role: "super_admin"</code>. This endpoint <strong>self-disables</strong> once a super_admin exists — it returns 403 for all future calls.</p>
+
+<ol start="5">
+  <li><strong>Sign out and sign back in</strong> — Firebase custom claims are embedded in the JWT token, so you need a fresh token with the <code>super_admin</code> role.</li>
+</ol>
+
+<h3>After Bootstrapping</h3>
+<p>You now have full admin access. Navigate to <strong>Users &gt; Pending</strong> in the sidebar to approve or decline other user registrations.</p>
+
+<hr>
+
+<!-- ================================================================== -->
+<h2>Default Users &amp; Credentials</h2>
+
+<h3>Production (Firebase Auth)</h3>
+<p>There are no pre-seeded users in production. Follow the <a href="#getting-started">Getting Started</a> steps above to create the first admin, then manage all other users via the admin dashboard.</p>
+
+<h3>Local Development (Firebase Emulator)</h3>
+<p>The Firebase Auth Emulator is auto-seeded with the following users on <code>docker compose up</code>. All share the same password.</p>
+<p><strong>Password for all local users:</strong> <span class="password-box">FitCoach!Dev2026</span></p>
+
+<h4>Super Admin Accounts</h4>
+<table>
+  <tr><th>Email</th><th>UID</th><th>Role</th></tr>
+  <tr><td><code>admin@fitness.coach</code></td><td><code>00000000-0000-0000-0000-000000000003</code></td><td><span class="tag tag-super-admin">super_admin</span></td></tr>
+  <tr><td><code>smurughanandam@gmail.com</code></td><td><code>RHJOMgj07dGJ2kbLSGgrD0p0uRIv</code></td><td><span class="tag tag-super-admin">super_admin</span></td></tr>
+</table>
+
+<h4>Admin Account</h4>
+<table>
+  <tr><th>Email</th><th>UID</th><th>Role</th></tr>
+  <tr><td><code>moderator@fitness.coach</code></td><td><code>00000000-0000-0000-0000-000000000011</code></td><td><span class="tag tag-admin">admin</span></td></tr>
+</table>
+
+<h4>Sample User Accounts</h4>
+<table>
+  <tr><th>Email</th><th>UID</th><th>Role</th></tr>
+  <tr><td><code>john@example.com</code></td><td><code>00000000-0000-0000-0000-000000000001</code></td><td><span class="tag tag-user">user</span></td></tr>
+  <tr><td><code>jane@example.com</code></td><td><code>00000000-0000-0000-0000-000000000002</code></td><td><span class="tag tag-user">user</span></td></tr>
+  <tr><td><code>mike@example.com</code></td><td><code>00000000-0000-0000-0000-000000000004</code></td><td><span class="tag tag-user">user</span></td></tr>
+  <tr><td><code>sarah@example.com</code></td><td><code>00000000-0000-0000-0000-000000000005</code></td><td><span class="tag tag-user">user</span></td></tr>
+  <tr><td><code>emma@example.com</code></td><td><code>00000000-0000-0000-0000-000000000007</code></td><td><span class="tag tag-user">user</span></td></tr>
+  <tr><td><code>alex@example.com</code></td><td><code>00000000-0000-0000-0000-000000000008</code></td><td><span class="tag tag-user">user</span></td></tr>
+  <tr><td><code>smurughanandam1975@gmail.com</code></td><td><code>uW2XNbUMI8UVemT0PZQih0hU88Uc</code></td><td><span class="tag tag-user">user</span></td></tr>
+</table>
+
+<h4>Local Development Tools</h4>
+<table>
+  <tr><th>Tool</th><th>URL</th><th>Credentials</th></tr>
+  <tr><td>Firebase Auth Emulator</td><td><a href="http://localhost:9099">http://localhost:9099</a></td><td>No login required</td></tr>
+  <tr><td>pgAdmin</td><td><a href="http://localhost:5050">http://localhost:5050</a></td><td>Email: <code>admin@fitness.local</code> / Password: <code>admin</code></td></tr>
+  <tr><td>PostgreSQL</td><td>localhost:5432</td><td>User: <code>postgres</code> / Password: <code>postgres</code> / DB: <code>fitness_coach</code></td></tr>
+</table>
+
+<blockquote>
+  <strong>Seed data files:</strong>
+  <code>infrastructure/docker/seed-firebase-users.js</code> (Firebase Auth) and
+  <code>infrastructure/docker/seed-data.sql</code> (PostgreSQL user records)
+</blockquote>
+
+<hr>
+
+<!-- ================================================================== -->
+<nav class="toc">
+  <h3 style="margin-top:0">Table of Contents</h3>
+  <ol>
+    <li><a href="#arch">Architecture Overview</a></li>
+    <li><a href="#inventory">Service Inventory</a></li>
+    <li><a href="#daily">Day-to-Day Operations</a></li>
+    <li><a href="#deploy">Deploying New Versions</a></li>
+    <li><a href="#db">Database Management</a></li>
+    <li><a href="#secrets">Secret Management</a></li>
+    <li><a href="#monitoring">Monitoring &amp; Logging</a></li>
+    <li><a href="#scaling">Scaling &amp; Cost Management</a></li>
+    <li><a href="#firebase">Firebase &amp; Frontend</a></li>
+    <li><a href="#terraform">Terraform Infrastructure Changes</a></li>
+    <li><a href="#localdev">Local Development</a></li>
+    <li><a href="#troubleshooting">Troubleshooting</a></li>
+    <li><a href="#dr">Disaster Recovery</a></li>
+    <li><a href="#cicd">CI/CD Pipeline</a></li>
+  </ol>
+</nav>
+
+<hr>
+
+<!-- ================================================================== -->
+<h2 id="arch">1. Architecture Overview</h2>
+
+<div class="arch-diagram">                  ┌──────────────────────────────┐
+                  │  Firebase Hosting (React SPA) │
+                  │  ai-fitness-coach-prod.web.app│
+                  └──────────┬───────────────────┘
+                             │
+                             ▼
+                  ┌──────────────────────────────┐
+                  │  API Gateway (nginx/Cloud Run)│
+                  │  Port 8080 · min=1 · max=5   │
+                  └──────────┬───────────────────┘
+                             │
+         ┌───────────────────┼───────────────────────┐
+         ▼                   ▼                       ▼
+   ┌───────────┐     ┌──────────────┐         ┌───────────┐
+   │user-service│     │coaching-svc  │         │admin-svc  │
+   │health-svc  │     │chat-service  │         │rules-svc  │
+   │knowledge   │     │voice-service │         │ml-predict │
+   └─────┬──────┘     └──────┬───────┘         └─────┬─────┘
+         │                   │                       │
+         ▼                   ▼                       ▼
+   ┌─────────────────────────────────────────────────────┐
+   │   Cloud SQL (PostgreSQL 16 + pgvector)              │
+   │   Instance: ai-fitness-coach-prod-postgres           │
+   └─────────────────────────────────────────────────────┘</div>
+
+<p><strong>Key components:</strong></p>
+<ul>
+  <li><strong>API Gateway</strong> — nginx on Cloud Run, reverse proxies all <code>/api/v1/*</code> requests to backend services</li>
+  <li><strong>9 backend services</strong> — Python 3.11 / FastAPI / uvicorn on Cloud Run</li>
+  <li><strong>Cloud SQL</strong> — PostgreSQL 16 with pgvector extension</li>
+  <li><strong>Firebase Auth</strong> — Email/Password + Google sign-in</li>
+  <li><strong>Firebase Hosting</strong> — React SPA (Vite build)</li>
+  <li><strong>Vertex AI</strong> — Text embeddings for knowledge-service RAG</li>
+  <li><strong>Secret Manager</strong> — Stores database password, API keys, tokens</li>
+  <li><strong>Artifact Registry</strong> — Docker images at <code>us-central1-docker.pkg.dev/ai-fitness-coach-prod/services/</code></li>
+</ul>
+
+<hr>
+
+<!-- ================================================================== -->
+<h2 id="inventory">2. Service Inventory</h2>
+
+<h3>Cloud Run Services</h3>
+<table>
+  <tr><th>Service</th><th>URL</th><th>Memory</th><th>CPU</th><th>Min/Max</th><th>Concurrency</th><th>Health Check</th></tr>
+  <tr><td>api-gateway</td><td><code>https://api-gateway-yjrdr7yzwa-uc.a.run.app</code></td><td>128Mi</td><td>1</td><td>1/5</td><td>200</td><td><code>/health</code></td></tr>
+  <tr><td>user-service</td><td><code>https://user-service-yjrdr7yzwa-uc.a.run.app</code></td><td>256Mi</td><td>1</td><td>0/3</td><td>80</td><td><code>/health</code></td></tr>
+  <tr><td>health-service</td><td><code>https://health-service-yjrdr7yzwa-uc.a.run.app</code></td><td>512Mi</td><td>1</td><td>0/3</td><td>50</td><td><code>/health/ping</code></td></tr>
+  <tr><td>coaching-service</td><td><code>https://coaching-service-yjrdr7yzwa-uc.a.run.app</code></td><td>1Gi</td><td>2</td><td>1/5</td><td>40</td><td><code>/health</code></td></tr>
+  <tr><td>chat-service</td><td><code>https://chat-service-yjrdr7yzwa-uc.a.run.app</code></td><td>512Mi</td><td>1</td><td>0/3</td><td>20</td><td><code>/health</code></td></tr>
+  <tr><td>voice-service</td><td><code>https://voice-service-yjrdr7yzwa-uc.a.run.app</code></td><td>512Mi</td><td>1</td><td>0/2</td><td>30</td><td><code>/health</code></td></tr>
+  <tr><td>ml-prediction-service</td><td><code>https://ml-prediction-service-yjrdr7yzwa-uc.a.run.app</code></td><td>1Gi</td><td>1</td><td>0/2</td><td>40</td><td><code>/health</code></td></tr>
+  <tr><td>knowledge-service</td><td><code>https://knowledge-service-yjrdr7yzwa-uc.a.run.app</code></td><td>1Gi</td><td>2</td><td>0/3</td><td>30</td><td><code>/health</code></td></tr>
+  <tr><td>admin-service</td><td><code>https://admin-service-yjrdr7yzwa-uc.a.run.app</code></td><td>512Mi</td><td>1</td><td>0/2</td><td>80</td><td><code>/admin/system/health</code></td></tr>
+  <tr><td>rules-service</td><td><code>https://rules-service-yjrdr7yzwa-uc.a.run.app</code></td><td>256Mi</td><td>1</td><td>0/3</td><td>80</td><td><code>/health</code></td></tr>
+</table>
+
+<h3>Service Dependency Order</h3>
+<pre><code>Phase 1 (independent):  user, health, ml-prediction, knowledge, rules
+Phase 2 (→ Phase 1):    coaching (→ ml-prediction, knowledge, rules, admin)
+                         admin (→ knowledge, user, rules)
+Phase 3 (→ Phase 2):    chat (→ coaching)
+Phase 4 (→ Phase 3):    voice (→ chat, admin)
+Phase 5 (→ all):        api-gateway (→ all 9 services)</code></pre>
+
+<h3>Other Resources</h3>
+<table>
+  <tr><th>Resource</th><th>Details</th></tr>
+  <tr><td>Cloud SQL</td><td><code>ai-fitness-coach-prod-postgres</code> · PostgreSQL 16 · db-f1-micro · IP: 34.70.3.137</td></tr>
+  <tr><td>Artifact Registry</td><td><code>us-central1-docker.pkg.dev/ai-fitness-coach-prod/services/</code></td></tr>
+  <tr><td>Cloud Storage</td><td><code>knowledge-base</code>, <code>health-data-imports</code>, <code>voice-audio</code></td></tr>
+  <tr><td>Pub/Sub Topics</td><td><code>notifications</code>, <code>analytics-events</code>, <code>coaching-events</code>, <code>knowledge-events</code>, <code>admin-events</code></td></tr>
+  <tr><td>BigQuery</td><td><code>fitness_analytics</code> dataset</td></tr>
+  <tr><td>Firebase Hosting</td><td><code>ai-fitness-coach-prod.web.app</code></td></tr>
+  <tr><td>Terraform State</td><td><code>gs://ai-fitness-coach-prod-terraform-state/</code> (prefixes: <code>terraform/foundation</code>, <code>terraform/services</code>)</td></tr>
+</table>
+
+<hr>
+
+<!-- ================================================================== -->
+<h2 id="daily">3. Day-to-Day Operations</h2>
+
+<h3>Check All Service Health</h3>
+<pre><code><span class="comment"># Quick: list all services and their status</span>
+<span class="cmd">gcloud</span> run services list <span class="flag">--region</span>=us-central1 <span class="flag">--project</span>=ai-fitness-coach-prod
+
+<span class="comment"># Detailed: hit each service's health endpoint (bundled script)</span>
+./infrastructure/scripts/health-check-all.sh production
+
+<span class="comment"># Manual gateway check</span>
+<span class="cmd">curl</span> -s https://api-gateway-yjrdr7yzwa-uc.a.run.app/health</code></pre>
+
+<h3>View Service Logs</h3>
+<pre><code><span class="comment"># Last 50 log entries for a specific service</span>
+<span class="cmd">gcloud</span> logging read \
+  <span class="string">"resource.type=cloud_run_revision AND resource.labels.service_name=coaching-service"</span> \
+  <span class="flag">--project</span>=ai-fitness-coach-prod <span class="flag">--limit</span>=50 <span class="flag">--format</span>=json
+
+<span class="comment"># Errors only (all services)</span>
+<span class="cmd">gcloud</span> logging read \
+  <span class="string">"resource.type=cloud_run_revision AND severity&gt;=ERROR"</span> \
+  <span class="flag">--project</span>=ai-fitness-coach-prod <span class="flag">--limit</span>=30
+
+<span class="comment"># Stream logs in real-time</span>
+<span class="cmd">gcloud</span> beta run services logs tail coaching-service \
+  <span class="flag">--region</span>=us-central1 <span class="flag">--project</span>=ai-fitness-coach-prod</code></pre>
+
+<h3>View Service Details</h3>
+<pre><code><span class="comment"># Describe a service (shows URL, revisions, env vars, etc.)</span>
+<span class="cmd">gcloud</span> run services describe coaching-service \
+  <span class="flag">--region</span>=us-central1 <span class="flag">--project</span>=ai-fitness-coach-prod <span class="flag">--format</span>=yaml
+
+<span class="comment"># List revisions for a service</span>
+<span class="cmd">gcloud</span> run revisions list <span class="flag">--service</span>=coaching-service \
+  <span class="flag">--region</span>=us-central1 <span class="flag">--project</span>=ai-fitness-coach-prod</code></pre>
+
+<hr>
+
+<!-- ================================================================== -->
+<h2 id="deploy">4. Deploying New Versions</h2>
+
+<h3>Option A: Automated (CI/CD — Recommended)</h3>
+<p>Push to <code>main</code> branch. The GitHub Actions pipeline will:</p>
+<ol>
+  <li>Detect which services changed (via <code>dorny/paths-filter</code>)</li>
+  <li>Run tests (pytest for Python, npm for Node)</li>
+  <li>Apply Terraform if infrastructure changed</li>
+  <li>Build Docker images, push to Artifact Registry, deploy to Cloud Run</li>
+  <li>Deploy frontend to Firebase Hosting (if changed)</li>
+</ol>
+
+<h4>Required GitHub Secrets</h4>
+<table>
+  <tr><th>Secret</th><th>Purpose</th></tr>
+  <tr><td><code>GCP_PROJECT_ID</code></td><td><code>ai-fitness-coach-prod</code></td></tr>
+  <tr><td><code>GCP_CREDENTIALS</code></td><td>Service account JSON key</td></tr>
+  <tr><td><code>DATABASE_URL</code></td><td>PostgreSQL connection string</td></tr>
+  <tr><td><code>DATABASE_PASSWORD</code></td><td>Cloud SQL password</td></tr>
+  <tr><td><code>GEMINI_API_KEY</code></td><td>Gemini LLM API key</td></tr>
+  <tr><td><code>SETTINGS_ENCRYPTION_KEY</code></td><td>Admin service encryption key</td></tr>
+  <tr><td><code>INTERNAL_SERVICE_TOKEN</code></td><td>Service-to-service auth token</td></tr>
+  <tr><td><code>FIREBASE_API_KEY</code></td><td>Firebase Web API key</td></tr>
+  <tr><td><code>FIREBASE_AUTH_DOMAIN</code></td><td><code>ai-fitness-coach-prod.firebaseapp.com</code></td></tr>
+  <tr><td><code>API_BASE_URL</code></td><td>API Gateway URL</td></tr>
+</table>
+
+<h3>Option B: Manual Deployment (Single Service)</h3>
+<pre><code><span class="var">PROJECT</span>=ai-fitness-coach-prod
+<span class="var">REGION</span>=us-central1
+<span class="var">SERVICE</span>=coaching-service
+<span class="var">TAG</span>=v1.0.2
+
+<span class="comment"># 1. Build the image (from project root)</span>
+<span class="cmd">docker</span> build -t us-central1-docker.pkg.dev/<span class="var">$PROJECT</span>/services/<span class="var">$SERVICE</span>:<span class="var">$TAG</span> \
+  -f services/<span class="var">$SERVICE</span>/Dockerfile .
+
+<span class="comment"># 2. Push to Artifact Registry</span>
+<span class="cmd">docker</span> push us-central1-docker.pkg.dev/<span class="var">$PROJECT</span>/services/<span class="var">$SERVICE</span>:<span class="var">$TAG</span>
+
+<span class="comment"># 3. Deploy to Cloud Run</span>
+<span class="cmd">gcloud</span> run deploy <span class="var">$SERVICE</span> \
+  <span class="flag">--image</span>=us-central1-docker.pkg.dev/<span class="var">$PROJECT</span>/services/<span class="var">$SERVICE</span>:<span class="var">$TAG</span> \
+  <span class="flag">--region</span>=<span class="var">$REGION</span> <span class="flag">--project</span>=<span class="var">$PROJECT</span> <span class="flag">--quiet</span></code></pre>
+
+<h3>Option C: Manual Deployment (All Services)</h3>
+<pre><code><span class="comment"># Uses the bundled script</span>
+./infrastructure/scripts/deploy-all.sh
+<span class="comment"># Or specify project explicitly:</span>
+<span class="var">GCP_PROJECT_ID</span>=ai-fitness-coach-prod ./infrastructure/scripts/deploy-all.sh</code></pre>
+
+<h3>Deploying the API Gateway</h3>
+<p>The API gateway needs a rebuild when routes change (nginx config is baked into the image):</p>
+<pre><code><span class="var">PROJECT</span>=ai-fitness-coach-prod
+<span class="var">TAG</span>=v1.0.2
+
+<span class="cmd">docker</span> build -t us-central1-docker.pkg.dev/<span class="var">$PROJECT</span>/services/api-gateway:<span class="var">$TAG</span> \
+  -f infrastructure/gateway/Dockerfile.prod infrastructure/gateway/
+
+<span class="cmd">docker</span> push us-central1-docker.pkg.dev/<span class="var">$PROJECT</span>/services/api-gateway:<span class="var">$TAG</span>
+
+<span class="cmd">gcloud</span> run deploy api-gateway \
+  <span class="flag">--image</span>=us-central1-docker.pkg.dev/<span class="var">$PROJECT</span>/services/api-gateway:<span class="var">$TAG</span> \
+  <span class="flag">--region</span>=us-central1 <span class="flag">--project</span>=<span class="var">$PROJECT</span> <span class="flag">--quiet</span></code></pre>
+
+<h3>Rolling Back a Deployment</h3>
+<pre><code><span class="comment"># List recent revisions</span>
+<span class="cmd">gcloud</span> run revisions list <span class="flag">--service</span>=coaching-service \
+  <span class="flag">--region</span>=us-central1 <span class="flag">--project</span>=ai-fitness-coach-prod
+
+<span class="comment"># Route 100% traffic to a previous revision</span>
+<span class="cmd">gcloud</span> run services update-traffic coaching-service \
+  <span class="flag">--to-revisions</span>=coaching-service-00005-abc=100 \
+  <span class="flag">--region</span>=us-central1 <span class="flag">--project</span>=ai-fitness-coach-prod</code></pre>
+
+<hr>
+
+<!-- ================================================================== -->
+<h2 id="db">5. Database Management</h2>
+
+<h3>Connection Details</h3>
+<table>
+  <tr><th>Property</th><th>Value</th></tr>
+  <tr><td>Instance</td><td><code>ai-fitness-coach-prod-postgres</code></td></tr>
+  <tr><td>Database</td><td><code>fitness_coach</code></td></tr>
+  <tr><td>User</td><td><code>fitness_coach_user</code></td></tr>
+  <tr><td>Driver</td><td><code>postgresql+asyncpg</code> (async) / <code>postgresql</code> (sync)</td></tr>
+  <tr><td>Cloud SQL Connection</td><td>Unix socket: <code>/cloudsql/ai-fitness-coach-prod:us-central1:ai-fitness-coach-prod-postgres</code></td></tr>
+</table>
+
+<h3>Connecting via Cloud SQL Proxy</h3>
+<pre><code><span class="comment"># Start proxy (Windows PowerShell)</span>
+.\cloud-sql-proxy.exe <span class="string">"ai-fitness-coach-prod:us-central1:ai-fitness-coach-prod-postgres"</span> <span class="flag">--port</span>=5433
+
+<span class="comment"># Connect with psql (in a second terminal)</span>
+<span class="cmd">psql</span> -h localhost -p 5433 -U fitness_coach_user -d fitness_coach</code></pre>
+
+<p>The password is stored in Secret Manager:</p>
+<pre><code><span class="cmd">gcloud</span> secrets versions access latest <span class="flag">--secret</span>=database-password <span class="flag">--project</span>=ai-fitness-coach-prod</code></pre>
+
+<h3>Running Migrations</h3>
+<p>Migrations are managed by Alembic. Location: <code>shared/libraries/db/alembic/</code></p>
+<p><strong>Using Docker (recommended — avoids local dependency issues):</strong></p>
+<pre><code><span class="comment"># Start Cloud SQL Proxy first (see above), then:</span>
+<span class="var">PASSWORD</span>=$(<span class="cmd">gcloud</span> secrets versions access latest <span class="flag">--secret</span>=database-password <span class="flag">--project</span>=ai-fitness-coach-prod)
+
+<span class="comment"># Run from project root</span>
+<span class="var">MSYS_NO_PATHCONV</span>=1 <span class="cmd">docker</span> run --rm --network=host \
+  -e <span class="var">DATABASE_URL</span>=<span class="string">"postgresql+asyncpg://fitness_coach_user:${PASSWORD}@host.docker.internal:5433/fitness_coach"</span> \
+  -v <span class="string">"$(pwd)/shared/libraries/db:/db"</span> \
+  -w <span class="string">"/db/alembic"</span> \
+  us-central1-docker.pkg.dev/ai-fitness-coach-prod/services/knowledge-service:v1.0.1 \
+  alembic -c /db/alembic/alembic.ini upgrade head</code></pre>
+
+<h4>Current Migrations</h4>
+<table>
+  <tr><th>Version</th><th>Name</th><th>Description</th></tr>
+  <tr><td>001</td><td>initial_schema</td><td>19 core tables + pgvector extension</td></tr>
+  <tr><td>002</td><td>create_prediction_audit_logs</td><td>ML audit table</td></tr>
+  <tr><td>003</td><td>plans_enhancement</td><td>Workout/nutrition plan columns + recovery_plans table</td></tr>
+</table>
+
+<h3>Database Backups</h3>
+<pre><code><span class="comment"># Create manual backup</span>
+<span class="cmd">gcloud</span> sql backups create <span class="flag">--instance</span>=ai-fitness-coach-prod-postgres \
+  <span class="flag">--project</span>=ai-fitness-coach-prod <span class="flag">--description</span>=<span class="string">"Pre-migration backup"</span>
+
+<span class="comment"># List backups</span>
+<span class="cmd">gcloud</span> sql backups list <span class="flag">--instance</span>=ai-fitness-coach-prod-postgres \
+  <span class="flag">--project</span>=ai-fitness-coach-prod
+
+<span class="comment"># Restore from backup</span>
+<span class="cmd">gcloud</span> sql backups restore <span class="var">BACKUP_ID</span> <span class="flag">--restore-instance</span>=ai-fitness-coach-prod-postgres \
+  <span class="flag">--project</span>=ai-fitness-coach-prod</code></pre>
+
+<hr>
+
+<!-- ================================================================== -->
+<h2 id="secrets">6. Secret Management</h2>
+
+<h3>Current Secrets</h3>
+<table>
+  <tr><th>Secret Name</th><th>Used By</th></tr>
+  <tr><td><code>database-password</code></td><td>All 9 backend services (injected as <code>DATABASE_PASSWORD</code> env var)</td></tr>
+  <tr><td><code>gemini-api-key</code></td><td>coaching-service</td></tr>
+  <tr><td><code>settings-encryption-key</code></td><td>admin-service</td></tr>
+  <tr><td><code>internal-service-token</code></td><td>coaching-service, admin-service, chat-service, voice-service, rules-service</td></tr>
+</table>
+
+<h3>Viewing a Secret</h3>
+<pre><code><span class="cmd">gcloud</span> secrets versions access latest <span class="flag">--secret</span>=database-password \
+  <span class="flag">--project</span>=ai-fitness-coach-prod</code></pre>
+
+<h3>Rotating a Secret</h3>
+<pre><code><span class="comment"># 1. Add new version</span>
+<span class="cmd">echo</span> -n <span class="string">"new-secret-value"</span> | <span class="cmd">gcloud</span> secrets versions add database-password \
+  <span class="flag">--data-file</span>=- <span class="flag">--project</span>=ai-fitness-coach-prod
+
+<span class="comment"># 2. Redeploy affected services (Cloud Run mounts "latest" version at startup)</span>
+<span class="cmd">gcloud</span> run deploy user-service \
+  <span class="flag">--image</span>=us-central1-docker.pkg.dev/ai-fitness-coach-prod/services/user-service:v1.0.1 \
+  <span class="flag">--region</span>=us-central1 <span class="flag">--project</span>=ai-fitness-coach-prod <span class="flag">--quiet</span></code></pre>
+
+<blockquote class="warn">
+  <strong>Database password rotation</strong> — When rotating <code>database-password</code>, you must also update the Cloud SQL user password with
+  <code>gcloud sql users set-password</code> and then redeploy <em>all 9 backend services</em>.
+</blockquote>
+
+<hr>
+
+<!-- ================================================================== -->
+<h2 id="monitoring">7. Monitoring &amp; Logging</h2>
+
+<h3>Cloud Run Metrics (GCP Console)</h3>
+<p>Navigate to: <strong>Cloud Run &gt; [service] &gt; Metrics</strong></p>
+<p>Key metrics to watch:</p>
+<ul>
+  <li><strong>Request count</strong> — traffic volume</li>
+  <li><strong>Request latency (p50, p95, p99)</strong> — response times</li>
+  <li><strong>Container instance count</strong> — scaling behavior</li>
+  <li><strong>Container CPU utilization</strong> — compute pressure</li>
+  <li><strong>Container memory utilization</strong> — watch for OOM (especially knowledge-service, ml-prediction-service)</li>
+  <li><strong>Container startup latency</strong> — cold start times (knowledge-service can be &gt;35s due to Vertex AI)</li>
+</ul>
+
+<h3>Cloud Logging Queries</h3>
+<pre><code><span class="comment"># All errors in the last hour</span>
+<span class="cmd">gcloud</span> logging read \
+  <span class="string">"resource.type=cloud_run_revision AND severity&gt;=ERROR"</span> \
+  <span class="flag">--project</span>=ai-fitness-coach-prod <span class="flag">--limit</span>=50
+
+<span class="comment"># Specific service errors</span>
+<span class="cmd">gcloud</span> logging read \
+  <span class="string">"resource.type=cloud_run_revision AND resource.labels.service_name=coaching-service AND severity&gt;=WARNING"</span> \
+  <span class="flag">--project</span>=ai-fitness-coach-prod <span class="flag">--limit</span>=20
+
+<span class="comment"># Cloud SQL logs</span>
+<span class="cmd">gcloud</span> logging read <span class="string">"resource.type=cloudsql_database"</span> \
+  <span class="flag">--project</span>=ai-fitness-coach-prod <span class="flag">--limit</span>=20</code></pre>
+
+<h3>Recommended Alerts</h3>
+<p>Set up in <strong>Monitoring &gt; Alerting &gt; Create Policy</strong>:</p>
+<ul>
+  <li><strong>Error rate &gt; 5%</strong> on any Cloud Run service</li>
+  <li><strong>Latency p99 &gt; 10s</strong> on coaching-service or chat-service</li>
+  <li><strong>Memory utilization &gt; 80%</strong> on knowledge-service or ml-prediction-service</li>
+  <li><strong>Cloud SQL CPU &gt; 80%</strong> on the database instance</li>
+  <li><strong>Cloud SQL storage &gt; 80%</strong> of allocated capacity</li>
+</ul>
+
+<hr>
+
+<!-- ================================================================== -->
+<h2 id="scaling">8. Scaling &amp; Cost Management</h2>
+
+<h3>Current Scaling Configuration</h3>
+<table>
+  <tr><th>Service</th><th>Min Instances</th><th>Max Instances</th><th>Notes</th></tr>
+  <tr><td>api-gateway</td><td>1</td><td>5</td><td>Always-on to avoid cold starts</td></tr>
+  <tr><td>coaching-service</td><td>1</td><td>5</td><td>Always-on — core AI orchestrator</td></tr>
+  <tr><td>All others</td><td>0</td><td>2–3</td><td>Scale to zero when idle</td></tr>
+</table>
+
+<h3>Adjusting Scaling</h3>
+<pre><code><span class="comment"># Quick adjustment via gcloud</span>
+<span class="cmd">gcloud</span> run services update coaching-service \
+  <span class="flag">--min-instances</span>=2 <span class="flag">--max-instances</span>=10 \
+  <span class="flag">--region</span>=us-central1 <span class="flag">--project</span>=ai-fitness-coach-prod
+
+<span class="comment"># Persistent (Terraform): edit infrastructure/terraform/services/main.tf then:</span>
+<span class="cmd">cd</span> infrastructure/terraform/services
+<span class="cmd">terraform</span> apply <span class="flag">-var-file</span>=<span class="string">"../terraform.tfvars"</span></code></pre>
+
+<h3>Cost Optimization Tips</h3>
+<ul>
+  <li><strong>Scale to zero</strong> — enabled for 8 of 10 services; only api-gateway and coaching-service are always-on</li>
+  <li><strong>Cloud SQL</strong> — currently <code>db-f1-micro</code>; upgrade to <code>db-g1-small</code> if connection timeouts appear under load</li>
+  <li><strong>Container memory</strong> — services at 256Mi (user, rules) are cost-efficient; increase only if OOM crashes appear</li>
+  <li><strong>Artifact Registry cleanup</strong> — periodically delete old image tags to reduce storage costs</li>
+</ul>
+
+<hr>
+
+<!-- ================================================================== -->
+<h2 id="firebase">9. Firebase &amp; Frontend</h2>
+
+<h3>Firebase Auth</h3>
+<p><strong>Provider status:</strong> Email/Password and Google sign-in are enabled.</p>
+<p>Manage users via the <a href="https://console.firebase.google.com/project/ai-fitness-coach-prod/authentication/users">Firebase Console</a>.</p>
+
+<h4>Production Config</h4>
+<table>
+  <tr><th>Variable</th><th>Value</th></tr>
+  <tr><td><code>VITE_FIREBASE_API_KEY</code></td><td><code>AIzaSyBYdXW29q4QoLlgEq-6SmWxdqWkapE-W24</code></td></tr>
+  <tr><td><code>VITE_FIREBASE_AUTH_DOMAIN</code></td><td><code>ai-fitness-coach-prod.firebaseapp.com</code></td></tr>
+  <tr><td><code>VITE_FIREBASE_PROJECT_ID</code></td><td><code>ai-fitness-coach-prod</code></td></tr>
+  <tr><td><code>VITE_API_BASE_URL</code></td><td><code>https://api-gateway-yjrdr7yzwa-uc.a.run.app</code></td></tr>
+</table>
+
+<h3>Deploying the React Frontend</h3>
+<pre><code><span class="cmd">cd</span> apps/ai-fitness-coach
+<span class="cmd">npm</span> install
+<span class="cmd">npm</span> run build
+<span class="cmd">firebase</span> deploy <span class="flag">--only</span> hosting <span class="flag">--project</span>=ai-fitness-coach-prod</code></pre>
+<p>The app is served at: <a href="https://ai-fitness-coach-prod.web.app">https://ai-fitness-coach-prod.web.app</a></p>
+
+<hr>
+
+<!-- ================================================================== -->
+<h2 id="terraform">10. Terraform Infrastructure Changes</h2>
+
+<h3>Structure</h3>
+<pre><code>infrastructure/terraform/
+├── foundation/     ← Layer 1: APIs, Cloud SQL, Storage, Pub/Sub, BigQuery, IAM
+├── services/       ← Layer 2: 10 Cloud Run services (reads foundation outputs)
+├── modules/        ← Reusable modules (cloud-run, pubsub, storage, firestore)
+└── terraform.tfvars</code></pre>
+
+<blockquote class="warn">
+  <strong>Always apply foundation before services</strong> — the services layer reads foundation outputs via <code>terraform_remote_state</code>.
+</blockquote>
+
+<h3>Applying Foundation Changes</h3>
+<pre><code><span class="cmd">cd</span> infrastructure/terraform/foundation
+<span class="cmd">terraform</span> init <span class="flag">-backend-config</span>=<span class="string">"bucket=ai-fitness-coach-prod-terraform-state"</span>
+<span class="cmd">terraform</span> plan <span class="flag">-var-file</span>=<span class="string">"../terraform.tfvars"</span>
+<span class="cmd">terraform</span> apply <span class="flag">-var-file</span>=<span class="string">"../terraform.tfvars"</span></code></pre>
+
+<h3>Applying Service Changes</h3>
+<pre><code><span class="cmd">cd</span> infrastructure/terraform/services
+<span class="cmd">terraform</span> init <span class="flag">-backend-config</span>=<span class="string">"bucket=ai-fitness-coach-prod-terraform-state"</span>
+<span class="cmd">terraform</span> plan <span class="flag">-var-file</span>=<span class="string">"../terraform.tfvars"</span> <span class="flag">-var</span>=<span class="string">"image_tag=v1.0.1"</span>
+<span class="cmd">terraform</span> apply <span class="flag">-var-file</span>=<span class="string">"../terraform.tfvars"</span> <span class="flag">-var</span>=<span class="string">"image_tag=v1.0.1"</span></code></pre>
+
+<h3>Important: Image Tag Behavior</h3>
+<p>The Cloud Run module uses <code>lifecycle { ignore_changes = [image] }</code>. This means:</p>
+<ul>
+  <li>Terraform sets the image <strong>only on first creation</strong></li>
+  <li>Subsequent image updates must be done via <code>gcloud run deploy</code> (or CI/CD)</li>
+  <li>The <code>image_tag</code> variable only matters for <strong>new</strong> services</li>
+</ul>
+
+<h3>Getting Service URLs</h3>
+<pre><code><span class="cmd">cd</span> infrastructure/terraform/services
+<span class="cmd">terraform</span> output                          <span class="comment"># shows all 10 service URLs</span>
+<span class="cmd">terraform</span> output <span class="flag">-raw</span> api_gateway_url     <span class="comment"># just the gateway URL</span></code></pre>
+
+<hr>
+
+<!-- ================================================================== -->
+<h2 id="localdev">11. Local Development</h2>
+
+<h3>Full Stack (Docker Compose)</h3>
+<pre><code><span class="cmd">cd</span> infrastructure/docker
+<span class="cmd">docker</span> compose up --build</code></pre>
+<p>This starts:</p>
+<ul>
+  <li>PostgreSQL 16 with pgvector (port 5432)</li>
+  <li>Firebase Auth Emulator (port 9099)</li>
+  <li>pgAdmin (port 5050)</li>
+  <li>API Gateway (port 8080, 3001)</li>
+  <li>All 9 backend services (ports 8001–8009)</li>
+</ul>
+
+<h3>Frontend Only</h3>
+<pre><code><span class="cmd">cd</span> apps/ai-fitness-coach
+<span class="cmd">npm</span> install
+<span class="cmd">npm</span> run dev
+<span class="comment"># Opens at http://localhost:5173</span></code></pre>
+
+<h3>Individual Service</h3>
+<pre><code><span class="cmd">cd</span> services/coaching-service
+<span class="cmd">cp</span> .env.example .env.local   <span class="comment"># configure env vars</span>
+<span class="cmd">docker</span> compose up --build</code></pre>
+
+<h3>Running Tests</h3>
+<pre><code><span class="comment"># Backend (per service)</span>
+<span class="cmd">cd</span> services/coaching-service
+<span class="cmd">pip</span> install -r requirements.txt -r requirements-dev.txt
+<span class="cmd">pytest</span>
+
+<span class="comment"># Frontend</span>
+<span class="cmd">cd</span> apps/ai-fitness-coach
+<span class="cmd">npm</span> test</code></pre>
+
+<hr>
+
+<!-- ================================================================== -->
+<h2 id="troubleshooting">12. Troubleshooting</h2>
+
+<h3>Service returns 503 (Service Unavailable)</h3>
+<p><strong>Cause:</strong> Container failed startup probe.</p>
+<pre><code><span class="cmd">gcloud</span> logging read \
+  <span class="string">"resource.type=cloud_run_revision AND resource.labels.service_name=SERVICE_NAME AND severity&gt;=ERROR"</span> \
+  <span class="flag">--project</span>=ai-fitness-coach-prod <span class="flag">--limit</span>=10</code></pre>
+<p>Common causes: database connection failure, missing environment variable, OOM.</p>
+
+<h3>knowledge-service slow startup / probe failure</h3>
+<p><strong>Cause:</strong> Vertex AI <code>TextEmbeddingModel.from_pretrained()</code> takes &gt;35s on cold start.</p>
+<p><strong>Current mitigation:</strong> Extended startup probe (10 failures &times; 15s = 150s window), async timeout wrapper.</p>
+<p><strong>If it persists:</strong> Set <code>min_instances=1</code> to keep it warm.</p>
+
+<h3>Gateway returns 404 for valid routes</h3>
+<p><strong>Cause:</strong> nginx <code>proxy_set_header Host</code> misconfigured. Must use <code>$proxy_host</code>, not <code>$host</code>.</p>
+<p><strong>File:</strong> <code>infrastructure/gateway/nginx.prod.conf.template</code></p>
+
+<h3>Pydantic CORS_ORIGINS validation error</h3>
+<p><strong>Cause:</strong> <code>CORS_ORIGINS: List[str]</code> in pydantic-settings tries to JSON-parse plain strings.</p>
+<p><strong>Fix:</strong> Use <code>CORS_ORIGINS: str</code> with a <code>cors_origins_list</code> property.</p>
+
+<h3>OOM (Out of Memory) crashes</h3>
+<p><strong>Symptoms:</strong> Service restarts frequently, logs show "Container killed due to memory".</p>
+<p><strong>Fix:</strong> Increase <code>memory</code> in <code>infrastructure/terraform/services/main.tf</code>, then <code>terraform apply</code> and redeploy.</p>
+
+<h3>Database connection refused</h3>
+<pre><code><span class="comment"># Check instance status</span>
+<span class="cmd">gcloud</span> sql instances describe ai-fitness-coach-prod-postgres \
+  <span class="flag">--project</span>=ai-fitness-coach-prod <span class="flag">--format</span>=<span class="string">"value(state)"</span>
+
+<span class="comment"># Verify password matches</span>
+<span class="cmd">gcloud</span> secrets versions access latest <span class="flag">--secret</span>=database-password <span class="flag">--project</span>=ai-fitness-coach-prod
+
+<span class="comment"># Check IAM</span>
+<span class="cmd">gcloud</span> projects get-iam-policy ai-fitness-coach-prod \
+  <span class="flag">--flatten</span>=<span class="string">"bindings[].members"</span> \
+  <span class="flag">--filter</span>=<span class="string">"bindings.role:roles/cloudsql.client"</span></code></pre>
+
+<h3>Firebase Auth 401 errors</h3>
+<ul>
+  <li>Ensure Firebase Auth is initialized in the service (<code>initialize_firebase()</code> in <code>main.py</code>)</li>
+  <li>Ensure <code>FIREBASE_PROJECT_ID</code> env var is set on the Cloud Run service</li>
+  <li>Firebase ID tokens expire after 1 hour — check token validity</li>
+</ul>
+
+<hr>
+
+<!-- ================================================================== -->
+<h2 id="dr">13. Disaster Recovery</h2>
+
+<h3>Database Recovery</h3>
+<pre><code><span class="comment"># List available backups</span>
+<span class="cmd">gcloud</span> sql backups list <span class="flag">--instance</span>=ai-fitness-coach-prod-postgres \
+  <span class="flag">--project</span>=ai-fitness-coach-prod
+
+<span class="comment"># Restore from backup</span>
+<span class="cmd">gcloud</span> sql backups restore <span class="var">BACKUP_ID</span> \
+  <span class="flag">--restore-instance</span>=ai-fitness-coach-prod-postgres \
+  <span class="flag">--project</span>=ai-fitness-coach-prod</code></pre>
+
+<h3>Full Infrastructure Recreation</h3>
+<pre><code><span class="comment"># 1. Apply foundation layer</span>
+<span class="cmd">cd</span> infrastructure/terraform/foundation
+<span class="cmd">terraform</span> init <span class="flag">-backend-config</span>=<span class="string">"bucket=ai-fitness-coach-prod-terraform-state"</span>
+<span class="cmd">terraform</span> apply <span class="flag">-var-file</span>=<span class="string">"../terraform.tfvars"</span>
+
+<span class="comment"># 2. Build and push all Docker images</span>
+<span class="cmd">for</span> svc <span class="cmd">in</span> user-service health-service coaching-service chat-service voice-service \
+           ml-prediction-service knowledge-service admin-service rules-service; <span class="cmd">do</span>
+  <span class="cmd">docker</span> build -t us-central1-docker.pkg.dev/ai-fitness-coach-prod/services/$svc:v1.0.1 \
+    -f services/$svc/Dockerfile .
+  <span class="cmd">docker</span> push us-central1-docker.pkg.dev/ai-fitness-coach-prod/services/$svc:v1.0.1
+<span class="cmd">done</span>
+
+<span class="comment"># 3. Build API gateway</span>
+<span class="cmd">docker</span> build -t us-central1-docker.pkg.dev/ai-fitness-coach-prod/services/api-gateway:v1.0.1 \
+  -f infrastructure/gateway/Dockerfile.prod infrastructure/gateway/
+<span class="cmd">docker</span> push us-central1-docker.pkg.dev/ai-fitness-coach-prod/services/api-gateway:v1.0.1
+
+<span class="comment"># 4. Apply services layer</span>
+<span class="cmd">cd</span> infrastructure/terraform/services
+<span class="cmd">terraform</span> init <span class="flag">-backend-config</span>=<span class="string">"bucket=ai-fitness-coach-prod-terraform-state"</span>
+<span class="cmd">terraform</span> apply <span class="flag">-var-file</span>=<span class="string">"../terraform.tfvars"</span> <span class="flag">-var</span>=<span class="string">"image_tag=v1.0.1"</span>
+
+<span class="comment"># 5. Run database migrations (see Section 5)</span>
+<span class="comment"># 6. Enable Firebase Auth providers (Firebase Console)</span>
+<span class="comment"># 7. Build and deploy frontend</span>
+<span class="cmd">cd</span> apps/ai-fitness-coach
+<span class="cmd">npm</span> install &amp;&amp; <span class="cmd">npm</span> run build
+<span class="cmd">firebase</span> deploy <span class="flag">--only</span> hosting <span class="flag">--project</span>=ai-fitness-coach-prod</code></pre>
+
+<hr>
+
+<!-- ================================================================== -->
+<h2 id="cicd">14. CI/CD Pipeline</h2>
+
+<p><strong>Pipeline File:</strong> <code>.github/workflows/ci-cd.yml</code></p>
+
+<h3>Triggers</h3>
+<table>
+  <tr><th>Event</th><th>Behavior</th></tr>
+  <tr><td>Push to <code>main</code></td><td>Full pipeline: test → terraform apply → build → deploy</td></tr>
+  <tr><td>PR to <code>main</code></td><td>Test + terraform plan only (no deploy)</td></tr>
+</table>
+
+<h3>Pipeline Phases</h3>
+<ol>
+  <li><strong>detect-changes</strong> — Uses <code>dorny/paths-filter</code> to skip unchanged components</li>
+  <li><strong>test-backend-services</strong> — pytest + ruff lint (matrix of 9 services)</li>
+  <li><strong>test-ai-fitness-coach</strong> — npm lint + npm test + npm build</li>
+  <li><strong>terraform-foundation</strong> — terraform plan/apply (if foundation changed)</li>
+  <li><strong>terraform-services</strong> — terraform plan/apply (if services TF changed)</li>
+  <li><strong>deploy-phase-1..4</strong> — Build images → push to Artifact Registry → deploy to Cloud Run (dependency-ordered)</li>
+  <li><strong>deploy-frontends</strong> — Build React app → deploy to Firebase Hosting</li>
+</ol>
+
+<hr>
+
+<!-- ================================================================== -->
+<h2>Quick Reference Card</h2>
+
+<pre><code><span class="comment"># Health check all services</span>
+<span class="cmd">gcloud</span> run services list <span class="flag">--region</span>=us-central1 <span class="flag">--project</span>=ai-fitness-coach-prod
+
+<span class="comment"># Tail logs for a service</span>
+<span class="cmd">gcloud</span> beta run services logs tail <span class="var">SERVICE</span> <span class="flag">--region</span>=us-central1 <span class="flag">--project</span>=ai-fitness-coach-prod
+
+<span class="comment"># Deploy a single service</span>
+<span class="cmd">gcloud</span> run deploy <span class="var">SERVICE</span> <span class="flag">--image</span>=<span class="var">REGISTRY/SERVICE:TAG</span> <span class="flag">--region</span>=us-central1 <span class="flag">--project</span>=ai-fitness-coach-prod
+
+<span class="comment"># View secrets</span>
+<span class="cmd">gcloud</span> secrets versions access latest <span class="flag">--secret</span>=<span class="var">SECRET_NAME</span> <span class="flag">--project</span>=ai-fitness-coach-prod
+
+<span class="comment"># DB proxy</span>
+<span class="cmd">cloud-sql-proxy</span> <span class="string">"ai-fitness-coach-prod:us-central1:ai-fitness-coach-prod-postgres"</span> <span class="flag">--port</span>=5433
+
+<span class="comment"># Terraform outputs</span>
+<span class="cmd">cd</span> infrastructure/terraform/services &amp;&amp; <span class="cmd">terraform</span> output
+
+<span class="comment"># Frontend deploy</span>
+<span class="cmd">cd</span> apps/ai-fitness-coach &amp;&amp; <span class="cmd">npm</span> run build &amp;&amp; <span class="cmd">firebase</span> deploy <span class="flag">--only</span> hosting <span class="flag">--project</span>=ai-fitness-coach-prod</code></pre>
+
+</body>
+</html>
