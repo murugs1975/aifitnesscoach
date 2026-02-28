@@ -1,0 +1,13 @@
+{
+  "projects": {},
+  "targets": {
+    "ai-fitness-coach-prod": {
+      "hosting": {
+        "ai-fitness-coach-prod": [
+          "ai-fitness-coach-prod"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}
