@@ -161,8 +161,9 @@ export function useStreamMessage() {
       setStreamResponseId(null);
       streamedTextRef.current = '';
 
-      // We use a ref to capture the done response so we can return it after the stream finishes
-      let doneResponse: any = undefined;
+      // Capture stream completion data and return it after the stream closes.
+      let resolvedConversationId: string | undefined = conversationId;
+      let doneAiContext: unknown = undefined;
 
       await chatService.sendMessageStream(userId, message, conversationId, contentType, {
         onPhasesComplete: (data) => {
@@ -174,13 +175,45 @@ export function useStreamMessage() {
           setStreamedText(streamedTextRef.current);
         },
         onDone: (response) => {
-          doneResponse = response;
+          const payload = response?.response;
+          const finalText =
+            (typeof payload?.response === 'string' && payload.response) ||
+            (typeof payload === 'string' && payload) ||
+            '';
+
+          const aiContext =
+            payload && typeof payload === 'object'
+              ? {
+                  rules_applied: payload.rules_applied || [],
+                  rules_evaluated: payload.rules_evaluated || [],
+                  ml_insights_used: payload.ml_insights_used ? ['ml_insights'] : [],
+                  rag_sources: payload.rag_sources || [],
+                  confidence_score: payload.confidence_score || 0,
+                }
+              : undefined;
+
+          resolvedConversationId = response?.conversation_id || conversationId;
+          doneAiContext = aiContext;
+
+          const responseId =
+            (typeof payload?.response_id === 'string' && payload.response_id) ||
+            (typeof response?.response_id === 'string' && response.response_id) ||
+            null;
+          if (responseId) {
+            setStreamResponseId(responseId);
+          }
+
+          // Keep the final text visible until server messages are refreshed.
+          if (finalText) {
+            streamedTextRef.current = finalText;
+            setStreamedText(finalText);
+          }
+
           setIsStreaming(false);
-          setStreamedText('');
-          streamedTextRef.current = '';
+          setIsThinking(false);
 
           // Invalidate React Query caches so the final message loads from the server
-          const doneConversationId = response.conversation_id || conversationId;
+          const doneConversationId = response?.conversation_id || conversationId;
           if (doneConversationId) {
             queryClient.invalidateQueries({ queryKey: ['chat', 'messages', userId, doneConversationId] });
           }
@@ -194,7 +227,27 @@ export function useStreamMessage() {
         },
       });
 
-      return doneResponse;
+      // Stream endpoints may omit conversation_id for newly created threads.
+      if (!resolvedConversationId) {
+        try {
+          const history = await chatService.getHistory(userId, 1, 0);
+          const latestConversationId = history.conversations?.[0]?.id;
+          if (latestConversationId) {
+            resolvedConversationId = latestConversationId;
+          }
+        } catch (error) {
+          console.error('Failed to resolve streamed conversation id:', error);
+        }
+      }
+
+      if (!resolvedConversationId && !doneAiContext) {
+        return undefined;
+      }
+
+      return {
+        conversation_id: resolvedConversationId,
+        ai_context: doneAiContext,
+      };
     },
     [queryClient],
   );

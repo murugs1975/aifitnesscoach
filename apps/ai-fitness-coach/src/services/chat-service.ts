@@ -1,5 +1,6 @@
 import { apiClient } from './api-client';
 import { auth } from '@/config/firebase';
+import { getApiBaseUrl } from './api-config';
 import type {
   ChatResponse,
   ConversationHistoryResponse,
@@ -10,7 +11,7 @@ import type {
   Recommendation,
 } from '@/types/chat';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+const API_BASE_URL = getApiBaseUrl();
 
 export const chatService = {
   async sendMessage(
@@ -163,8 +164,83 @@ export const chatService = {
 
     const decoder = new TextDecoder();
     let buffer = '';
+    let doneDispatched = false;
+    let tokenEventsSinceYield = 0;
 
     try {
+      const processEventBlock = async (block: string) => {
+        const lines = block.split('\n');
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+
+          const payload = line.slice(6).trim();
+          if (!payload) continue;
+
+          if (payload === '[DONE]') {
+            if (!doneDispatched) {
+              doneDispatched = true;
+              callbacks.onDone?.({
+                type: 'done',
+                conversation_id: conversationId,
+              });
+            }
+            continue;
+          }
+
+          let event: any;
+          try {
+            event = JSON.parse(payload);
+          } catch {
+            // Skip malformed JSON lines
+            continue;
+          }
+
+          // Fallback format from chat-service when upstream streaming fails.
+          if (!event.type && typeof event.response === 'string') {
+            callbacks.onToken?.(event.response);
+            if (!doneDispatched) {
+              doneDispatched = true;
+              callbacks.onDone?.({
+                type: 'done',
+                conversation_id: conversationId,
+                response: event,
+              });
+            }
+            continue;
+          }
+
+          switch (event.type) {
+            case 'phases_complete':
+              callbacks.onPhasesComplete?.({
+                response_id: event.response_id,
+                phases_time_ms: event.phases_time_ms,
+              });
+              break;
+            case 'token':
+              callbacks.onToken?.(event.text);
+              // Yield occasionally so React can paint incremental token updates
+              tokenEventsSinceYield += 1;
+              if (tokenEventsSinceYield >= 8) {
+                tokenEventsSinceYield = 0;
+                await new Promise((resolve) => setTimeout(resolve, 0));
+              }
+              break;
+            case 'done':
+              if (!doneDispatched) {
+                doneDispatched = true;
+                callbacks.onDone?.({
+                  ...event,
+                  conversation_id: event.conversation_id || conversationId,
+                });
+              }
+              break;
+            case 'error':
+              callbacks.onError?.(new Error(event.message || 'Stream error'));
+              break;
+          }
+        }
+      };
+
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -177,38 +253,14 @@ export const chatService = {
         buffer = parts.pop() || '';
 
         for (const part of parts) {
-          const lines = part.split('\n');
-          for (const line of lines) {
-            if (!line.startsWith('data: ')) continue;
-
-            const jsonStr = line.slice(6).trim();
-            if (!jsonStr) continue;
-
-            try {
-              const event = JSON.parse(jsonStr);
-
-              switch (event.type) {
-                case 'phases_complete':
-                  callbacks.onPhasesComplete?.({
-                    response_id: event.response_id,
-                    phases_time_ms: event.phases_time_ms,
-                  });
-                  break;
-                case 'token':
-                  callbacks.onToken?.(event.text);
-                  break;
-                case 'done':
-                  callbacks.onDone?.(event);
-                  break;
-                case 'error':
-                  callbacks.onError?.(new Error(event.message || 'Stream error'));
-                  break;
-              }
-            } catch {
-              // Skip malformed JSON lines
-            }
-          }
+          await processEventBlock(part);
         }
+      }
+
+      // Process any trailing event block if the stream closed without a final separator
+      const remaining = buffer.trim();
+      if (remaining) {
+        await processEventBlock(remaining);
       }
     } catch (err) {
       callbacks.onError?.(err instanceof Error ? err : new Error(String(err)));

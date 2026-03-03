@@ -11,20 +11,7 @@
  */
 
 import { auth } from '@/config/firebase';
-
-// Use WebSocket-compatible base — strip /api suffix and switch protocol
-function getWsBaseUrl(): string {
-  const httpBase = import.meta.env.VITE_API_BASE_URL || '/api';
-
-  // Absolute URL
-  if (httpBase.startsWith('http')) {
-    return httpBase.replace(/^http/, 'ws').replace(/\/api\/?$/, '');
-  }
-
-  // Relative — build from window.location
-  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${proto}//${window.location.host}`;
-}
+import { getWebSocketBaseUrl } from './api-config';
 
 export type GeminiLiveEvent =
   | { type: 'status'; status: string; session_id?: string; message?: string }
@@ -58,7 +45,7 @@ export class GeminiLiveConnection {
     const token = await auth.currentUser?.getIdToken();
     if (!token) throw new Error('Not authenticated');
 
-    const wsBase = getWsBaseUrl();
+    const wsBase = getWebSocketBaseUrl();
     const url = `${wsBase}/api/v1/voice/gemini-live?token=${encodeURIComponent(token)}&user_id=${encodeURIComponent(userId)}`;
 
     return new Promise<void>((resolve, reject) => {

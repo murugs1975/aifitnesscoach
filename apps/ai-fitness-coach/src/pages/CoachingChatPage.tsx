@@ -1690,8 +1690,11 @@ export default function CoachingChatPage() {
   const [showGeminiLive, setShowGeminiLive] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    const stored = localStorage.getItem('coaching-sidebar-collapsed');
+    if (stored !== null) return stored === 'true';
     if (typeof window !== 'undefined' && window.innerWidth < 768) return true;
-    return localStorage.getItem('coaching-sidebar-collapsed') === 'true';
+    // Default to collapsed on desktop for maximum chat space.
+    return true;
   });
 
   const toggleSidebar = useCallback(() => {
@@ -1716,7 +1719,14 @@ export default function CoachingChatPage() {
   const { data: suggestionsData } = useSuggestions(userId);
   const { data: recommendations = [] } = useRecommendations(userId, activeConversationId || undefined);
   const sendMessage = useSendMessage();
-  const { streamMessage, isStreaming, isThinking, streamedText } = useStreamMessage();
+  const {
+    streamMessage,
+    isStreaming,
+    isThinking,
+    streamedText,
+    streamResponseId,
+    resetStream,
+  } = useStreamMessage();
 
   // Merge server messages with optimistic local messages
   const serverMessages = messagesData?.messages ?? [];
@@ -1739,6 +1749,30 @@ export default function CoachingChatPage() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [allMessages.length, streamedText]);
+
+  useEffect(() => {
+    if (!streamedText || isStreaming || isThinking || !activeConversationId) return;
+
+    const latestAssistant = [...serverMessages].reverse().find((msg) => msg.role === 'assistant');
+    if (!latestAssistant) return;
+
+    const normalize = (text: string) => text.trim().replace(/\s+/g, ' ');
+    const matchesByResponseId =
+      !!streamResponseId && latestAssistant.metadata?.response_id === streamResponseId;
+    const matchesByContent = normalize(latestAssistant.content) === normalize(streamedText);
+
+    if (matchesByResponseId || matchesByContent) {
+      resetStream();
+    }
+  }, [
+    activeConversationId,
+    isStreaming,
+    isThinking,
+    resetStream,
+    serverMessages,
+    streamResponseId,
+    streamedText,
+  ]);
 
   // Reset when logged-in user changes
   useEffect(() => {
@@ -1838,38 +1872,31 @@ export default function CoachingChatPage() {
   };
 
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      {!isFullScreen && (
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">AI Coaching Chat</h1>
-            <p className="mt-1 text-sm text-gray-500">
-              Chat with your AI fitness coach
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {showSaved && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-green-700 bg-green-50 rounded-full transition-opacity">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Saved
-              </span>
-            )}
-            <button
-              onClick={() => setIsFullScreen(true)}
-              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
-              title="Full screen"
-            >
-              <Maximize2 className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      )}
-
+    <div className={isFullScreen ? '' : 'h-full min-h-0 bg-white'}>
       {/* Fullscreen wrapper */}
-      <div className={isFullScreen ? 'fixed inset-0 z-40 bg-white flex flex-col' : ''}>
+      <div className={isFullScreen ? 'fixed inset-0 z-40 bg-white flex flex-col' : 'h-full flex flex-col min-h-0'}>
+        {!isFullScreen && (
+          <div className="flex items-center justify-end px-2 py-1 border-b border-gray-100">
+            <div className="flex items-center gap-2">
+              {showSaved && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-green-700 bg-green-50 rounded-full transition-opacity">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Saved
+                </span>
+              )}
+              <button
+                onClick={() => setIsFullScreen(true)}
+                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
+                title="Full screen"
+              >
+                <Maximize2 className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Fullscreen header */}
         {isFullScreen && (
-          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 bg-white flex-shrink-0">
+          <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 bg-white flex-shrink-0">
             <div className="flex items-center gap-2">
               <Bot className="w-5 h-5 text-primary-600" />
               <h2 className="font-semibold text-gray-900">AI Coaching Chat</h2>
@@ -1893,21 +1920,21 @@ export default function CoachingChatPage() {
 
       {/* Chat layout */}
       {userId && (
-        <div className={`flex gap-4 relative ${isFullScreen ? 'flex-1 min-h-0 p-4' : 'h-[calc(100vh-220px)]'}`}>
+        <div className="flex-1 min-h-0 flex relative">
           {/* Sidebar toggle */}
           <button
             onClick={toggleSidebar}
             className="absolute top-2 left-0 z-10 p-1.5 bg-white border border-gray-200 rounded-r-lg shadow-sm hover:bg-gray-50 transition-colors"
             title={sidebarCollapsed ? 'Show conversations' : 'Hide conversations'}
-            style={sidebarCollapsed ? {} : { left: '248px' }}
+            style={sidebarCollapsed ? {} : { left: '216px' }}
           >
             {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4 text-gray-500" /> : <PanelLeftClose className="w-4 h-4 text-gray-500" />}
           </button>
 
           {/* Sidebar */}
           <div
-            className={`flex-shrink-0 bg-white rounded-xl border border-gray-200 overflow-hidden transition-all duration-300 ease-in-out ${
-              sidebarCollapsed ? 'w-0 border-0 p-0 opacity-0' : 'w-64'
+            className={`flex-shrink-0 bg-gray-50 border-r border-gray-200 overflow-hidden transition-all duration-300 ease-in-out ${
+              sidebarCollapsed ? 'w-0 border-0 p-0 opacity-0' : 'w-56'
             }`}
           >
             {!sidebarCollapsed && (
@@ -1919,12 +1946,14 @@ export default function CoachingChatPage() {
                   setActiveConversationId(null);
                   setLocalMessages([]);
                   setLastAIContext(null);
+                  resetStream();
                 }}
                 onDeleted={(id) => {
                   if (activeConversationId === id) {
                     setActiveConversationId(null);
                     setLocalMessages([]);
                     setLastAIContext(null);
+                    resetStream();
                   }
                 }}
               />
@@ -1932,9 +1961,9 @@ export default function CoachingChatPage() {
           </div>
 
           {/* Chat area */}
-          <div className="flex-1 bg-white rounded-xl border border-gray-200 flex flex-col overflow-hidden">
+          <div className="flex-1 bg-white flex flex-col overflow-hidden">
             {/* Messages */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            <div className="flex-1 overflow-y-auto px-2 md:px-4 py-3 space-y-3">
               {messagesLoading && activeConversationId && (
                 <div className="flex justify-center py-8">
                   <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
@@ -1980,7 +2009,7 @@ export default function CoachingChatPage() {
               )}
 
               {/* Streaming: live token output */}
-              {isStreaming && streamedText && (
+              {streamedText && (
                 <div className="flex gap-3">
                   <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
                     <Bot className="w-4 h-4 text-gray-600" />
@@ -1988,7 +2017,7 @@ export default function CoachingChatPage() {
                   <div className="max-w-[75%]">
                     <div className="inline-block px-4 py-2 rounded-2xl rounded-tl-md bg-white border border-gray-200 text-gray-800 text-sm">
                       <div className="prose prose-sm max-w-none">
-                        <ReactMarkdown>{streamedText + ' \u2588'}</ReactMarkdown>
+                        <ReactMarkdown>{isStreaming ? `${streamedText} \u2588` : streamedText}</ReactMarkdown>
                       </div>
                     </div>
                   </div>
