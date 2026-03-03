@@ -56,6 +56,7 @@ import type {
   ChatMessage,
   Suggestion,
   AIContextSummary,
+  ChatStreamActivity,
   Recommendation,
   PipelineExplanation,
 } from '@/types/chat';
@@ -148,18 +149,67 @@ function ConversationSidebar({
 
 // ── Recommendation Card ────────────────────────────────────────────────
 
+function getRecommendationPlanMarkdown(details: Recommendation['details']): string | null {
+  if (!details || typeof details !== 'object') return null;
+  const record = details as Record<string, unknown>;
+
+  const textKeys = [
+    'plan_markdown',
+    'plan_text',
+    'plan',
+    'program',
+    'weekly_plan',
+    'workout_plan',
+    'nutrition_plan',
+  ] as const;
+
+  for (const key of textKeys) {
+    const value = record[key];
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim();
+    }
+  }
+
+  if (Object.keys(record).length === 0) return null;
+  return `\`\`\`json\n${JSON.stringify(record, null, 2)}\n\`\`\``;
+}
+
+function stripEmbeddedRecommendations(text: string): string {
+  if (!text.trim()) return '';
+  return text
+    .replace(/<recommendations>[\s\S]*?<\/recommendations>/gi, '')
+    .replace(/<recommendations>[\s\S]*$/gi, '')
+    .trim();
+}
+
+function isPlanLikeRecommendation(rec: Recommendation): boolean {
+  const haystack = `${rec.title || ''} ${rec.description || ''}`.toLowerCase();
+  return /\b(plan|program|programme)\b/.test(haystack) || /\b\d+\s*[- ]?week\b/.test(haystack);
+}
+
 function RecommendationCard({
   rec,
   userId,
+  messageContent,
   onSaved,
 }: {
   rec: Recommendation;
   userId: string;
+  messageContent?: string;
   onSaved?: () => void;
 }) {
   const isWorkout = rec.type === 'workout';
   const saveToPlan = useSaveRecommendationToPlan();
   const canSave = rec.status === 'suggested';
+  const detailPlanMarkdown = getRecommendationPlanMarkdown(rec.details);
+  const fallbackPlanMarkdown =
+    messageContent && isPlanLikeRecommendation(rec)
+      ? stripEmbeddedRecommendations(messageContent)
+      : null;
+  const detailsAreStructuredOnly = !!detailPlanMarkdown && detailPlanMarkdown.startsWith('```json');
+  const planMarkdown = detailsAreStructuredOnly
+    ? (fallbackPlanMarkdown || detailPlanMarkdown)
+    : (detailPlanMarkdown || fallbackPlanMarkdown);
 
   const handleSave = async () => {
     try {
@@ -183,6 +233,18 @@ function RecommendationCard({
       <div className="px-3 py-2 text-sm text-gray-700">
         {rec.description}
       </div>
+      {planMarkdown && (
+        <div className="px-3 pb-2 text-sm text-gray-800">
+          <div className="rounded-md border border-gray-200 bg-white px-3 py-2">
+            <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+              Plan Details
+            </div>
+            <div className="prose prose-sm max-w-none prose-p:my-1 prose-ul:my-1 prose-ol:my-1 prose-li:my-0.5">
+              <ReactMarkdown>{planMarkdown}</ReactMarkdown>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="px-3 py-2 flex items-center gap-2 border-t border-gray-200/50">
         <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
           rec.status === 'suggested' ? 'bg-gray-200 text-gray-600' :
@@ -326,7 +388,12 @@ function MessageBubble({
         {!isUser && recommendations && recommendations.length > 0 && userId && (
           <div className="mt-1">
             {recommendations.map((rec) => (
-              <RecommendationCard key={rec.id} rec={rec} userId={userId} />
+              <RecommendationCard
+                key={rec.id}
+                rec={rec}
+                userId={userId}
+                messageContent={message.content}
+              />
             ))}
           </div>
         )}
@@ -412,6 +479,205 @@ function AIContextBadge({ context }: { context: AIContextSummary }) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// ── Streaming Activity Timeline ────────────────────────────────────────
+
+function ActivityIcon({ name, status }: { name: string; status: ChatStreamActivity['status'] }) {
+  const baseClass = `w-3.5 h-3.5 ${
+    status === 'error' ? 'text-red-500' : status === 'complete' ? 'text-green-600' : 'text-gray-500'
+  }`;
+
+  if (status === 'start') return <Loader2 className={`${baseClass} animate-spin`} />;
+  if (status === 'error') return <AlertTriangle className={baseClass} />;
+  if (status === 'complete') return <CheckCircle2 className={baseClass} />;
+
+  switch (name) {
+    case 'intent_analyzer':
+      return <Brain className={baseClass} />;
+    case 'user_context':
+      return <Database className={baseClass} />;
+    case 'safety_rules':
+    case 'ml_rules_recheck':
+      return <Shield className={baseClass} />;
+    case 'health_intelligence':
+      return <Cpu className={baseClass} />;
+    case 'knowledge_evidence':
+      return <FileText className={baseClass} />;
+    case 'coach_synthesizer':
+      return <Sparkles className={baseClass} />;
+    default:
+      return <Bot className={baseClass} />;
+  }
+}
+
+function ActivityJsonBlock({
+  label,
+  value,
+  tone = 'default',
+}: {
+  label: string;
+  value: Record<string, unknown>;
+  tone?: 'default' | 'error';
+}) {
+  return (
+    <div className="space-y-1.5">
+      <div
+        className={`text-[10px] font-mono uppercase tracking-wide ${
+          tone === 'error' ? 'text-red-600' : 'text-gray-500'
+        }`}
+      >
+        {label}
+      </div>
+      <pre
+        className={`text-[11px] leading-5 font-mono border rounded-sm p-2 overflow-auto max-h-52 whitespace-pre-wrap break-words ${
+          tone === 'error'
+            ? 'bg-red-50 border-red-200 text-red-800'
+            : 'bg-gray-50 border-gray-200 text-gray-800'
+        }`}
+      >
+        {JSON.stringify(value, null, 2)}
+      </pre>
+    </div>
+  );
+}
+
+function StreamActivityPanel({
+  activities,
+  isActive,
+  title = 'Agent Activity',
+  defaultExpanded = true,
+}: {
+  activities: ChatStreamActivity[];
+  isActive: boolean;
+  title?: string;
+  defaultExpanded?: boolean;
+}) {
+  const [expanded, setExpanded] = useState(defaultExpanded || isActive);
+  const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (isActive) {
+      setExpanded(true);
+    }
+  }, [isActive]);
+
+  useEffect(() => {
+    setExpandedRows((prev) => {
+      const next: Record<string, boolean> = { ...prev };
+      for (const activity of activities) {
+        if (!(activity.id in next)) {
+          next[activity.id] = isActive || activity.status === 'error' || activity.status === 'start';
+        }
+      }
+      for (const id of Object.keys(next)) {
+        if (!activities.some((activity) => activity.id === id)) {
+          delete next[id];
+        }
+      }
+      return next;
+    });
+  }, [activities, isActive]);
+
+  if (!activities.length) return null;
+
+  return (
+    <div className="flex gap-3">
+      <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
+        <Cpu className="w-4 h-4 text-gray-600" />
+      </div>
+      <div className="w-full max-w-[85%]">
+        <div className="border border-gray-200 bg-white rounded-sm overflow-hidden shadow-sm">
+          <button
+            type="button"
+            className="w-full flex items-center justify-between gap-2 px-3 py-2 border-b border-gray-200 bg-gray-50 hover:bg-gray-100"
+            onClick={() => setExpanded((prev) => !prev)}
+          >
+            <span className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-wide text-gray-800">
+              <span>{title}</span>
+              <span className="text-gray-500">({activities.length})</span>
+            </span>
+            <span className="flex items-center gap-2 text-gray-500">
+              {isActive && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wide">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  Running
+                </span>
+              )}
+              <ChevronRight className={`w-3.5 h-3.5 transition-transform ${expanded ? 'rotate-90' : ''}`} />
+            </span>
+          </button>
+          {expanded && (
+            <div className="px-3 py-2">
+              <div className="relative pl-6 space-y-2">
+                <div className="absolute left-[9px] top-1 bottom-1 w-px bg-gray-300" />
+                {activities.map((activity) => (
+                  <div key={activity.id} className="relative">
+                    <span
+                      className={`absolute -left-[18px] top-2 w-2.5 h-2.5 rounded-full border ${
+                        activity.status === 'error'
+                          ? 'bg-red-500 border-red-300'
+                          : activity.status === 'complete'
+                            ? 'bg-green-500 border-green-300'
+                            : 'bg-blue-500 border-blue-300'
+                      }`}
+                    />
+                    <div className="border border-gray-200 bg-white rounded-sm overflow-hidden">
+                      <button
+                        type="button"
+                        className="w-full flex items-start justify-between gap-2 px-2.5 py-2 text-left hover:bg-gray-50"
+                        onClick={() => setExpandedRows((prev) => ({ ...prev, [activity.id]: !prev[activity.id] }))}
+                      >
+                        <div className="min-w-0 flex items-start gap-2">
+                          <ActivityIcon name={activity.name} status={activity.status} />
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-gray-900 truncate">{activity.label || activity.name}</p>
+                            <p className="text-xs text-gray-700">{activity.message}</p>
+                            {activity.output_summary && (
+                              <p className="text-[11px] text-gray-500 mt-0.5">{activity.output_summary}</p>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          {(activity.duration_ms || activity.fallback_used) && (
+                            <div className="text-[10px] font-mono text-gray-500 text-right whitespace-nowrap">
+                              {activity.duration_ms ? `${Math.round(activity.duration_ms)}ms` : ''}
+                              {activity.fallback_used ? (
+                                <div className="text-[10px] text-amber-700 mt-0.5">fallback</div>
+                              ) : null}
+                            </div>
+                          )}
+                          <ChevronRight
+                            className={`w-3.5 h-3.5 text-gray-500 transition-transform ${
+                              expandedRows[activity.id] ? 'rotate-90' : ''
+                            }`}
+                          />
+                        </div>
+                      </button>
+
+                      {expandedRows[activity.id] && (
+                        <div className="border-t border-gray-200 px-2.5 py-2 space-y-2 bg-gray-50">
+                          {activity.input && <ActivityJsonBlock label="Tool Input" value={activity.input} />}
+                          {activity.output && <ActivityJsonBlock label="Tool Output" value={activity.output} />}
+                          {activity.error_message && (
+                            <ActivityJsonBlock
+                              label="Error"
+                              value={{ message: activity.error_message }}
+                              tone="error"
+                            />
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -1725,6 +1991,9 @@ export default function CoachingChatPage() {
     isThinking,
     streamedText,
     streamResponseId,
+    streamActivities,
+    completedStreamActivities,
+    completedStreamResponseId,
     resetStream,
   } = useStreamMessage();
 
@@ -1733,6 +2002,21 @@ export default function CoachingChatPage() {
   const allMessages = activeConversationId
     ? serverMessages
     : localMessages;
+
+  const completedActivityInsertIndex = (() => {
+    if (isThinking || isStreaming || completedStreamActivities.length === 0) return -1;
+    if (completedStreamResponseId) {
+      const matchIndex = allMessages.findIndex(
+        (msg) => msg.role === 'assistant' && msg.metadata?.response_id === completedStreamResponseId,
+      );
+      if (matchIndex >= 0) return matchIndex;
+    }
+    for (let i = allMessages.length - 1; i >= 0; i -= 1) {
+      const message = allMessages[i];
+      if (message && message.role === 'assistant') return i;
+    }
+    return -1;
+  })();
 
   // Escape key exits fullscreen
   useEffect(() => {
@@ -1801,7 +2085,7 @@ export default function CoachingChatPage() {
       setLocalMessages((prev) => [...prev, optimisticMsg]);
     }
 
-    // Voice messages use the non-streaming path (need full text for TTS)
+    // Voice messages use the non-streaming path (needed for TTS flow).
     if (contentType === 'voice') {
       try {
         const response = await sendMessage.mutateAsync({
@@ -1822,7 +2106,7 @@ export default function CoachingChatPage() {
         setShowSaved(true);
         setTimeout(() => setShowSaved(false), 2000);
 
-        if (response.message.content) {
+        if (contentType === 'voice' && response.message.content) {
           speakResponse(response.message.content, userId, response.message.id);
         }
       } catch (err) {
@@ -1855,7 +2139,7 @@ export default function CoachingChatPage() {
     } catch (err) {
       console.error('Failed to send streaming message:', err);
     }
-  }, [userId, activeConversationId, sendMessage, streamMessage, speakResponse]);
+  }, [userId, activeConversationId, sendMessage, streamMessage, speakResponse, queryClient]);
 
   const handleVoiceStop = useCallback(async () => {
     const blob = await stopRecording();
@@ -1946,14 +2230,14 @@ export default function CoachingChatPage() {
                   setActiveConversationId(null);
                   setLocalMessages([]);
                   setLastAIContext(null);
-                  resetStream();
+                  resetStream({ clearCompletedActivities: true });
                 }}
                 onDeleted={(id) => {
                   if (activeConversationId === id) {
                     setActiveConversationId(null);
                     setLocalMessages([]);
                     setLastAIContext(null);
-                    resetStream();
+                    resetStream({ clearCompletedActivities: true });
                   }
                 }}
               />
@@ -1979,19 +2263,49 @@ export default function CoachingChatPage() {
                 </div>
               )}
 
-              {allMessages.map((msg) => (
-                <MessageBubble
-                  key={msg.id}
-                  message={msg}
-                  userId={userId || undefined}
-                  recommendations={
-                    msg.role === 'assistant'
-                      ? recommendations.filter((r) => r.message_id === msg.id)
-                      : undefined
-                  }
-                  onShowExplanation={setExplanationMessageId}
-                />
+              {allMessages.map((msg, index) => (
+                <div key={msg.id} className="space-y-3">
+                  {index === completedActivityInsertIndex && (
+                    <StreamActivityPanel
+                      activities={completedStreamActivities}
+                      isActive={false}
+                      title="Agent Activity"
+                      defaultExpanded={false}
+                    />
+                  )}
+                  <MessageBubble
+                    message={msg}
+                    userId={userId || undefined}
+                    recommendations={
+                      msg.role === 'assistant'
+                        ? recommendations.filter((r) => r.message_id === msg.id)
+                        : undefined
+                    }
+                    onShowExplanation={setExplanationMessageId}
+                  />
+                </div>
               ))}
+
+              {(isThinking || isStreaming || completedStreamActivities.length === 0) && (
+                <StreamActivityPanel
+                  activities={streamActivities}
+                  isActive={isThinking || isStreaming}
+                  title="Agent Activity"
+                  defaultExpanded
+                />
+              )}
+
+              {!isThinking &&
+                !isStreaming &&
+                completedStreamActivities.length > 0 &&
+                completedActivityInsertIndex === -1 && (
+                <StreamActivityPanel
+                  activities={completedStreamActivities}
+                  isActive={false}
+                  title="Agent Activity"
+                  defaultExpanded={false}
+                />
+              )}
 
               {/* Streaming: thinking indicator (phases 1-4) */}
               {isThinking && (
