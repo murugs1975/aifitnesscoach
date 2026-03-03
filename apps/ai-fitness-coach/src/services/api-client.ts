@@ -1,8 +1,9 @@
 /// <reference types="vite/client" />
 import axios, { type AxiosRequestConfig, type AxiosError } from 'axios';
 import { addFailedEndpoint, removeFailedEndpoint } from './api-status';
+import { getApiBaseUrl } from './api-config';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+const API_BASE_URL = getApiBaseUrl();
 
 // ── Cold-start detection ───────────────────────────────────────────────────
 // These status codes + network errors are the signature of a Cloud Run cold start.

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Outlet, NavLink, useNavigate } from 'react-router-dom';
+import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
 import {
   LayoutDashboard,
@@ -54,9 +54,12 @@ const navigation = [
 export function Layout() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const { data: pendingCount = 0 } = usePendingCount();
+  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+  const { data: pendingCount = 0 } = usePendingCount(isAdmin);
+  const isCoachingChatRoute = location.pathname === '/coaching-chat';
 
   // Desktop sidebar collapse state — persisted to localStorage
   const [collapsed, setCollapsed] = useState(() => {
@@ -76,7 +79,6 @@ export function Layout() {
     navigate('/login');
   };
 
-  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
   const filteredNavigation = navigation.filter((item) => {
     if (item.adminOnly && !isAdmin) {
       return false;
@@ -212,8 +214,8 @@ export function Layout() {
         collapsed ? 'lg:pl-16' : 'lg:pl-64'
       )}>
         {/* Top bar */}
-        <header className="sticky top-0 z-30 bg-white shadow-sm">
-          <div className="flex items-center justify-between h-16 px-4 lg:px-6">
+        <header className={clsx('sticky top-0 z-30 bg-white shadow-sm', isCoachingChatRoute && 'lg:hidden')}>
+          <div className={clsx('flex items-center justify-between px-4 lg:px-6', isCoachingChatRoute ? 'h-12' : 'h-16')}>
             <button
               className="lg:hidden p-2 rounded-md hover:bg-gray-100"
               onClick={() => setSidebarOpen(true)}
@@ -222,7 +224,7 @@ export function Layout() {
             </button>
             <div className="flex-1" />
             {/* Pending registrations quick link in header (admin only) */}
-            {isAdmin && pendingCount > 0 && (
+            {!isCoachingChatRoute && isAdmin && pendingCount > 0 && (
               <NavLink
                 to="/users/pending"
                 className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-yellow-50 text-yellow-700 hover:bg-yellow-100 transition-colors text-sm"
@@ -234,10 +236,10 @@ export function Layout() {
           </div>
         </header>
 
-        <ApiStatusBanner />
+        {!isCoachingChatRoute && <ApiStatusBanner />}
 
         {/* Page content */}
-        <main className="p-4 lg:p-6">
+        <main className={clsx(isCoachingChatRoute ? 'h-[calc(100vh-3rem)] lg:h-screen' : 'p-4 lg:p-6')}>
           <Outlet />
         </main>
       </div>

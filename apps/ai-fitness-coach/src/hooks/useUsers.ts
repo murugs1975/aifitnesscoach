@@ -26,11 +26,13 @@ export function usePendingRegistrations(params?: { page?: number; limit?: number
   });
 }
 
-export function usePendingCount() {
+export function usePendingCount(enabled: boolean = true) {
   return useQuery({
     queryKey: ['users', 'pending', 'count'],
     queryFn: () => userService.getPendingCount(),
-    refetchInterval: 30_000,
+    enabled,
+    refetchInterval: enabled ? 30_000 : false,
+    retry: false,
   });
 }
 
