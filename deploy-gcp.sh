@@ -181,6 +181,16 @@ gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
 
 cd "$PROJECT_ROOT"
 
+# Ensure ML artifacts are present for ml-prediction-service Docker build
+if command -v git-lfs >/dev/null 2>&1; then
+  print_info "Fetching Git LFS model artifacts for ml-prediction-service..."
+  git lfs pull --include="output/jupyter-notebook/artifacts/*.joblib"
+else
+  echo "ERROR: git-lfs is required to deploy ml-prediction-service with notebook models."
+  echo "Install git-lfs and re-run."
+  exit 1
+fi
+
 # Build and push all 9 backend services
 SERVICES=(
   "user-service"

@@ -254,6 +254,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Pull ML model artifacts (Git LFS)
+        if: needs.detect-changes.outputs.ml-prediction-service == 'true'
+        run: |
+          git lfs install
+          git lfs pull --include="output/jupyter-notebook/artifacts/*.joblib"
+          test -f output/jupyter-notebook/artifacts/ai_coach_mvp_models.joblib
+          test -f output/jupyter-notebook/artifacts/whoop_mvp_models.joblib
+
       - name: Authenticate to GCP
         uses: google-github-actions/auth@v2
         with:
@@ -408,6 +416,11 @@ jobs:
             --image="$IMAGE" \
             --region=${{ env.GCP_REGION }} \
             --project=${{ secrets.GCP_PROJECT_ID }} \
+            --cpu=2 \
+            --memory=4Gi \
+            --timeout=300 \
+            --concurrency=20 \
+            --set-env-vars="ENVIRONMENT=production,LOG_LEVEL=INFO,MODEL_PATH=/app/models,ML_INFERENCE_MODE=hybrid,ML_ARTIFACT_PATH=/app/models/ai_coach_mvp_models.joblib" \
             --quiet
 
       - name: Deploy knowledge-service

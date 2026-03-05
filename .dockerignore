@@ -1,0 +1,28 @@
+# VCS / editor
+.git
+.gitignore
+.DS_Store
+
+# Python caches
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/*.pyd
+.pytest_cache/
+
+# Frontend build/deps (very large; not needed for backend service images)
+apps/ai-fitness-coach/node_modules/
+apps/ai-fitness-coach/dist/
+apps/ai-fitness-coach/.vite/
+
+# Runtime output artifacts
+output/*
+!output/jupyter-notebook/
+output/jupyter-notebook/*
+!output/jupyter-notebook/artifacts/
+output/jupyter-notebook/artifacts/*
+!output/jupyter-notebook/artifacts/*.joblib
+tmp/
+
+# Misc logs
+*.log

@@ -31,7 +31,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/opt/venv/bin:$PATH" \
     PORT=8080 \
     LOG_LEVEL=INFO \
-    MODEL_PATH=/app/models
+    MODEL_PATH=/app/models \
+    ML_INFERENCE_MODE=hybrid \
+    ML_ARTIFACT_PATH=/app/models/ai_coach_mvp_models.joblib
 
 # Create non-root user for security
 RUN groupadd --gid 1000 appgroup && \
@@ -52,6 +54,10 @@ COPY --chown=appuser:appgroup shared/libraries/db/ ./shared/libraries/db/
 # Create directories for models and logs
 RUN mkdir -p /app/models /app/logs && \
     chown -R appuser:appgroup /app
+
+# Bundle notebook-trained artifacts into the image for Cloud Run inference.
+COPY --chown=appuser:appgroup output/jupyter-notebook/artifacts/ai_coach_mvp_models.joblib /app/models/ai_coach_mvp_models.joblib
+COPY --chown=appuser:appgroup output/jupyter-notebook/artifacts/whoop_mvp_models.joblib /app/models/whoop_mvp_models.joblib
 
 # Switch to non-root user
 USER appuser

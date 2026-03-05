@@ -73,16 +73,39 @@ health_client = HealthDataClient()
 )
 async def get_models_status():
     """Get status of all ML models."""
-    models = [
-        ModelStatus(
-            name=name,
-            version=cfg["version"],
-            status="loaded",
-            last_trained=datetime(2024, 1, 10),
-            accuracy_metrics=cfg.get("accuracy_metrics", {"status": 1.0}),
+    notebook_loaded = engine.notebook_model_service.ensure_loaded()
+    notebook_version = engine.notebook_model_service.model_version
+    notebook_backed_predictions = {
+        "fatigue_predictor",
+        "injury_risk_classifier",
+        "readiness_ensemble",
+        "recovery_estimator",
+    }
+
+    models = []
+    for name, cfg in MODEL_CONFIGS.items():
+        status = "loaded"
+        version = cfg["version"]
+
+        if name in notebook_backed_predictions:
+            if engine.ml_inference_mode == "rules":
+                status = "rule_based"
+            elif notebook_loaded:
+                status = "loaded"
+                version = notebook_version or version
+            else:
+                status = "fallback_rule_based"
+
+        models.append(
+            ModelStatus(
+                name=name,
+                version=version,
+                status=status,
+                last_trained=datetime(2024, 1, 10),
+                accuracy_metrics=cfg.get("accuracy_metrics", {"status": 1.0}),
+            )
         )
-        for name, cfg in MODEL_CONFIGS.items()
-    ]
+
     return ModelsStatusResponse(models=models, timestamp=datetime.utcnow())
 
 
