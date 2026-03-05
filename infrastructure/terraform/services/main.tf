@@ -149,16 +149,18 @@ module "ml_prediction_service" {
 
   min_instances = 1
   max_instances = 2
-  memory        = "1Gi"
-  cpu           = "1"
-  timeout       = 120
-  concurrency   = 40
+  memory        = "4Gi"
+  cpu           = "2"
+  timeout       = 300
+  concurrency   = 20
 
   env_vars = {
     GCP_PROJECT_ID      = var.project_id
     FIREBASE_PROJECT_ID = var.project_id
     DATABASE_URL        = local.database_url
     MODEL_PATH          = "/app/models"
+    ML_INFERENCE_MODE   = "hybrid"
+    ML_ARTIFACT_PATH    = "/app/models/ai_coach_mvp_models.joblib"
     ENVIRONMENT         = "production"
   }
 
@@ -322,9 +324,9 @@ module "admin_service" {
   concurrency   = 80
 
   env_vars = {
-    GCP_PROJECT_ID      = var.project_id
-    FIREBASE_PROJECT_ID = var.project_id
-    DATABASE_URL        = local.database_url
+    GCP_PROJECT_ID            = var.project_id
+    FIREBASE_PROJECT_ID       = var.project_id
+    DATABASE_URL              = local.database_url
     KNOWLEDGE_SERVICE_URL     = module.knowledge_service.service_url
     USER_SERVICE_URL          = module.user_service.service_url
     RULES_SERVICE_URL         = module.rules_service.service_url

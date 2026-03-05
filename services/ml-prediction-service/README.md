@@ -103,6 +103,38 @@ pytest tests/ -v
 | `MODEL_PATH` | Path to ML models | ./models |
 | `CACHE_TTL` | Prediction cache TTL (seconds) | 300 |
 | `MAX_WORKERS` | Prediction workers | 4 |
+| `ML_INFERENCE_MODE` | `rules`, `hybrid`, or `model_only` | hybrid |
+| `ML_ARTIFACT_PATH` | Optional path to notebook `.joblib` bundle | auto-discover |
+
+### Notebook Model Artifact Loading
+
+When `ML_INFERENCE_MODE` is `hybrid` or `model_only`, the service attempts to
+load the notebook bundle from one of these locations:
+
+1. `ML_ARTIFACT_PATH` (if provided)
+2. `services/ml-prediction-service/models/ai_coach_mvp_models.joblib`
+3. `output/jupyter-notebook/artifacts/ai_coach_mvp_models.joblib`
+4. `services/ml-prediction-service/models/whoop_mvp_models.joblib`
+5. `output/jupyter-notebook/artifacts/whoop_mvp_models.joblib`
+
+If no artifact is found, the service falls back to rule-based predictions.
+
+### Cloud Run Deployment Notes (Notebook Models)
+
+The production image now bundles the notebook model artifacts into
+`/app/models` during Docker build. Before building, ensure Git LFS downloads
+the actual binaries (not pointer files):
+
+```bash
+git lfs pull --include="output/jupyter-notebook/artifacts/*.joblib"
+```
+
+Then deploy:
+
+```bash
+cd services/ml-prediction-service
+GCP_PROJECT_ID=<your-project-id> GCP_REGION=us-central1 ./deploy.sh
+```
 
 ## Related Services
 
