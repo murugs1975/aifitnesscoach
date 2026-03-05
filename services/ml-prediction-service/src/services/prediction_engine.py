@@ -22,7 +22,7 @@ import math
 from datetime import datetime, date, timedelta
 from typing import List, Optional
 
-from config.settings import MODEL_CONFIGS, THRESHOLDS
+from config.settings import MODEL_CONFIGS, THRESHOLDS, get_settings
 from src.models.health_data import UserHealthSnapshot, WorkoutRecord
 from src.models.predictions import (
     Anomaly,
@@ -54,6 +54,10 @@ from src.models.predictions import (
     WorkoutAdherenceResponse,
     WorkoutAdherenceResult,
 )
+from src.services.notebook_model_service import (
+    NotebookModelPredictions,
+    NotebookModelService,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +72,14 @@ class PredictionEngine:
 
     def __init__(self, thresholds: Optional[dict] = None):
         self.thresholds = thresholds or THRESHOLDS
+        settings = get_settings()
+        self.ml_inference_mode = (
+            (settings.ml_inference_mode or "hybrid").strip().lower()
+        )
+        self.notebook_model_service = NotebookModelService(
+            inference_mode=self.ml_inference_mode,
+            artifact_path=settings.ml_artifact_path,
+        )
 
     # =========================================================================
     # Internal helpers
@@ -126,6 +138,48 @@ class PredictionEngine:
     @staticmethod
     def _clamp(value: float, lo: float, hi: float) -> float:
         return max(lo, min(hi, value))
+
+    def _get_notebook_model_predictions(
+        self, snapshot: UserHealthSnapshot
+    ) -> Optional[NotebookModelPredictions]:
+        """Attempt notebook-model inference and fail open to rule-based outputs."""
+        try:
+            return self.notebook_model_service.predict(snapshot)
+        except Exception as exc:
+            logger.warning("Notebook model inference failed: %s", exc)
+            return None
+
+    @staticmethod
+    def _normalize_model_strain(raw_strain: float) -> float:
+        """
+        Normalize model strain output to 0-1.
+
+        The artifact may emit either 0-1 or 0-100 depending on training target
+        scaling, so we support both.
+        """
+        if raw_strain > 1.0:
+            return PredictionEngine._clamp(raw_strain / 100.0, 0.0, 1.0)
+        return PredictionEngine._clamp(raw_strain, 0.0, 1.0)
+
+    @staticmethod
+    def _map_model_readiness_to_category(readiness_class: str) -> str:
+        mapping = {
+            "recover": "low",
+            "maintain": "moderate",
+            "push": "good",
+        }
+        return mapping.get(readiness_class, "moderate")
+
+    @staticmethod
+    def _estimate_readiness_from_model(model_pred: NotebookModelPredictions) -> int:
+        class_base = {
+            "recover": 35,
+            "maintain": 65,
+            "push": 85,
+        }.get(model_pred.readiness_class, 65)
+        # Blend class-driven signal with recovery head.
+        score = 0.45 * class_base + 0.55 * model_pred.recovery_score
+        return int(PredictionEngine._clamp(score, 1, 100))
 
     # =========================================================================
     # Fatigue Prediction
@@ -200,6 +254,33 @@ class PredictionEngine:
         ) * 100.0
 
         fatigue_score = int(self._clamp(raw_score, 0, 100))
+        model_pred = self._get_notebook_model_predictions(snapshot)
+        model_version = MODEL_CONFIGS["fatigue_predictor"]["version"]
+
+        if model_pred:
+            model_version = model_pred.model_version
+            model_strain = self._normalize_model_strain(model_pred.strain_score)
+            model_fatigue_score = int(
+                self._clamp(
+                    (
+                        model_pred.fatigue_risk_probability * 0.65
+                        + model_strain * 0.35
+                    )
+                    * 100.0,
+                    0,
+                    100,
+                )
+            )
+            if self.ml_inference_mode == "model_only":
+                fatigue_score = model_fatigue_score
+            else:
+                fatigue_score = int(
+                    self._clamp(
+                        0.65 * fatigue_score + 0.35 * model_fatigue_score,
+                        0,
+                        100,
+                    )
+                )
 
         # --- Trend ---
         trend = self._determine_fatigue_trend(snapshot)
@@ -233,6 +314,13 @@ class PredictionEngine:
                         impact=round(hrv_factor, 2),
                     )
                 )
+            if model_pred:
+                factors.append(
+                    ContributingFactor(
+                        factor="ml_fatigue_risk_signal",
+                        impact=round(model_pred.fatigue_risk_probability, 2),
+                    )
+                )
 
         prediction = FatigueScore(
             fatigue_score=fatigue_score,
@@ -245,7 +333,7 @@ class PredictionEngine:
         return FatiguePredictionResponse(
             user_id=snapshot.user_id,
             prediction=prediction,
-            model_version=MODEL_CONFIGS["fatigue_predictor"]["version"],
+            model_version=model_version,
             timestamp=datetime.utcnow(),
         )
 
@@ -334,6 +422,25 @@ class PredictionEngine:
             1.0,
         )
         risk_score = round(risk_score, 2)
+        model_pred = self._get_notebook_model_predictions(snapshot)
+        model_version = MODEL_CONFIGS["injury_risk_classifier"]["version"]
+        if model_pred:
+            model_version = model_pred.model_version
+            model_strain = self._normalize_model_strain(model_pred.strain_score)
+            model_risk_score = self._clamp(
+                model_pred.fatigue_risk_probability * 0.75 + model_strain * 0.25,
+                0.0,
+                1.0,
+            )
+            if self.ml_inference_mode == "model_only":
+                risk_score = model_risk_score
+            else:
+                risk_score = self._clamp(
+                    risk_score * 0.65 + model_risk_score * 0.35,
+                    0.0,
+                    1.0,
+                )
+            risk_score = round(risk_score, 2)
 
         # Risk level
         if risk_score < 0.35:
@@ -371,6 +478,13 @@ class PredictionEngine:
         if not risk_factors and risk_level != "low":
             risk_factors.append(
                 RiskFactor(factor="insufficient_recovery", severity="medium")
+            )
+        if model_pred and model_pred.fatigue_risk_probability >= 0.5:
+            risk_factors.append(
+                RiskFactor(
+                    factor="ml_fatigue_risk_signal",
+                    severity="high" if model_pred.fatigue_risk_probability >= 0.7 else "medium",
+                )
             )
 
         # Recommendations
@@ -415,7 +529,7 @@ class PredictionEngine:
         return InjuryRiskResponse(
             user_id=snapshot.user_id,
             assessment=assessment,
-            model_version=MODEL_CONFIGS["injury_risk_classifier"]["version"],
+            model_version=model_version,
             timestamp=datetime.utcnow(),
         )
 
@@ -549,9 +663,29 @@ class PredictionEngine:
         )
 
         readiness_score = int(self._clamp(weighted_sum, 1, 100))
+        model_pred = self._get_notebook_model_predictions(snapshot)
+        model_version = MODEL_CONFIGS["readiness_ensemble"]["version"]
 
-        # --- Category ---
-        category = self._readiness_category(readiness_score)
+        if model_pred:
+            model_version = model_pred.model_version
+            model_score = self._estimate_readiness_from_model(model_pred)
+            if self.ml_inference_mode == "model_only":
+                readiness_score = model_score
+                category = self._map_model_readiness_to_category(
+                    model_pred.readiness_class
+                )
+            else:
+                readiness_score = int(
+                    self._clamp(
+                        0.60 * readiness_score + 0.40 * model_score,
+                        1,
+                        100,
+                    )
+                )
+                category = self._readiness_category(readiness_score)
+        else:
+            # --- Category ---
+            category = self._readiness_category(readiness_score)
 
         # --- Trend ---
         trend = self._readiness_trend(snapshot)
@@ -596,7 +730,7 @@ class PredictionEngine:
         return ReadinessScoreResponse(
             user_id=snapshot.user_id,
             readiness=readiness,
-            model_version=MODEL_CONFIGS["readiness_ensemble"]["version"],
+            model_version=model_version,
             timestamp=datetime.utcnow(),
         )
 
@@ -819,6 +953,31 @@ class PredictionEngine:
                 )
 
         estimated_hours = max(0, int(round(recovery_hours)))
+        model_version = MODEL_CONFIGS["recovery_estimator"]["version"]
+        model_pred = self._get_notebook_model_predictions(snapshot)
+        if model_pred:
+            model_version = model_pred.model_version
+            model_recovery_hours = int(
+                round(self._clamp((100.0 - model_pred.recovery_score) * 0.72, 0.0, 72.0))
+            )
+            if self.ml_inference_mode == "model_only":
+                estimated_hours = model_recovery_hours
+            else:
+                estimated_hours = int(
+                    round(
+                        self._clamp(
+                            estimated_hours * 0.65 + model_recovery_hours * 0.35,
+                            0,
+                            72,
+                        )
+                    )
+                )
+            factors.append(
+                RecoveryFactor(
+                    factor="ml_recovery_score",
+                    impact=f"score {int(round(model_pred.recovery_score))}/100",
+                )
+            )
 
         # Confidence interval
         ci_margin = max(4, int(estimated_hours * 0.2))
@@ -847,7 +1006,7 @@ class PredictionEngine:
             user_id=snapshot.user_id,
             workout_id=workout_id,
             recovery=recovery,
-            model_version=MODEL_CONFIGS["recovery_estimator"]["version"],
+            model_version=model_version,
             timestamp=datetime.utcnow(),
         )
 
@@ -1720,6 +1879,20 @@ class PredictionEngine:
                 "rate_class": weight_data.rate_class,
             },
         }
+        model_pred = self._get_notebook_model_predictions(snapshot)
+        if model_pred:
+            predictions["notebook_models"] = {
+                "model_version": model_pred.model_version,
+                "strain_score": round(model_pred.strain_score, 2),
+                "recovery_score": round(model_pred.recovery_score, 2),
+                "readiness_class": model_pred.readiness_class,
+                "readiness_confidence": round(model_pred.readiness_confidence, 3),
+                "fatigue_risk_label": model_pred.fatigue_risk_label,
+                "fatigue_risk_probability": round(
+                    model_pred.fatigue_risk_probability, 3
+                ),
+                "used_fallback_readiness": model_pred.used_fallback_readiness,
+            }
 
         # Generate summary
         alerts: list[str] = []

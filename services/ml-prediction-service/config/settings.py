@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     model_cache_ttl: int = 3600  # seconds
     prediction_cache_ttl: int = 300  # seconds
     max_workers: int = 4
+    ml_inference_mode: str = "hybrid"  # rules | hybrid | model_only
+    ml_artifact_path: Optional[str] = None
 
     # Service Dependencies
     health_data_service_url: str = "http://localhost:8003"
