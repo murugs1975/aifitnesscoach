@@ -175,3 +175,7 @@ ALTER TABLE public.sync_state ADD COLUMN IF NOT EXISTS last_stats JSONB;
 -- ─── Enhance upload_jobs with scope ───────────────────────────────────────
 
 ALTER TABLE public.upload_jobs ADD COLUMN IF NOT EXISTS user_scope VARCHAR(50) DEFAULT 'single';
+
+-- ─── Add timing data to sync_jobs ─────────────────────────────────────────────
+
+ALTER TABLE health_sync_jobs ADD COLUMN IF NOT EXISTS timing_json TEXT;

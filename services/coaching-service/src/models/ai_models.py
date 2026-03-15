@@ -428,6 +428,12 @@ class WeightTrendPrediction(BaseModel):
     rate_per_week_kg: float = 0.0
     rate_class: str = "stable"
 
+class InterventionPrediction(BaseModel):
+    """Load adjustment recommendation from ML intervention model."""
+    recommendation: str = "maintain"  # increase | maintain | reduce
+    confidence: float = 0.0
+    probabilities: Dict[str, float] = Field(default_factory=dict)
+
 class PredictionsSummary(BaseModel):
     """Summary from ML prediction service."""
     overall_status: str = "unknown"
@@ -473,6 +479,7 @@ class MLPredictions(BaseModel):
     calorie_balance: Optional[CalorieBalancePrediction] = None
     workout_adherence: Optional[WorkoutAdherencePrediction] = None
     weight_trend: Optional[WeightTrendPrediction] = None
+    intervention: Optional[InterventionPrediction] = None
     predictions_summary: Optional[PredictionsSummary] = None
 
     confidence_score: float = Field(
@@ -485,6 +492,7 @@ class MLPredictions(BaseModel):
         default=0.0,
         description="Time taken for ML predictions"
     )
+    diagnostics: Optional["MLServiceDiagnostics"] = None
 
 
 class MLInsights(BaseModel):
@@ -508,6 +516,33 @@ class MLInsights(BaseModel):
         le=1.0,
         description="Quality score of input data"
     )
+
+
+class ModelEvaluation(BaseModel):
+    """Diagnostic metadata for a single ML model evaluation."""
+
+    model_name: str = ""
+    display_name: str = ""
+    status: str = "skipped"  # evaluated | fallback | skipped | error
+    input_data_available: str = ""
+    output: Dict[str, Any] = Field(default_factory=dict)
+    reason: str = ""
+
+
+class MLServiceDiagnostics(BaseModel):
+    """Diagnostics about the ML prediction service call."""
+
+    ml_service_called: bool = False
+    ml_service_response_time_ms: float = 0.0
+    notebook_models_loaded: bool = False
+    lgbm_models_loaded: Dict[str, bool] = Field(
+        default_factory=lambda: {"adherence": False, "fatigue": False, "intervention": False}
+    )
+    model_evaluations: List[ModelEvaluation] = Field(default_factory=list)
+
+
+# Resolve forward reference
+MLPredictions.model_rebuild()
 
 
 # ============================================================================

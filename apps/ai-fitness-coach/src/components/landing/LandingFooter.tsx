@@ -28,8 +28,8 @@ const linkCategories = [
   {
     title: 'Legal',
     links: [
-      { text: 'Privacy Policy', href: '#' },
-      { text: 'Terms of Service', href: '#' },
+      { text: 'Privacy Policy', href: '#privacy' },
+      { text: 'Terms of Service', href: '#terms' },
       { text: 'Cookie Policy', href: '#' },
     ],
   },
@@ -59,7 +59,11 @@ export default function LandingFooter() {
               <ul className="space-y-2" aria-label={`${category.title} links`}>
                 {category.links.map((link) => (
                   <li key={link.text}>
-                    <a href={link.href} className="text-sm hover:text-white transition-colors">
+                    <a
+                      href={link.href}
+                      className="text-sm hover:text-white transition-colors"
+                      {...('newTab' in link && link.newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                    >
                       {link.text}
                     </a>
                   </li>

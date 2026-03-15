@@ -114,6 +114,7 @@ class SyncRequest(CamelModel):
 
     platform: str  # fitbit, google_fit, apple_health
     force: bool = False
+    sync_id: Optional[str] = None  # Pre-created job ID from user-service; reused if provided
 
 
 class SyncStatus(CamelModel):

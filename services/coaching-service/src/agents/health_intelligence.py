@@ -223,6 +223,21 @@ class HealthIntelligenceAgent(BaseAgent):
                     f"Weight trend: {direction} ~{abs(wt.rate_per_week_kg):.1f} kg/week."
                 )
 
+        # --- Intervention (Load Adjustment) ---
+        if predictions.intervention:
+            iv = predictions.intervention
+            if iv.recommendation == "reduce":
+                key_recommendations.append(
+                    f"ML model recommends REDUCING training load "
+                    f"(confidence: {iv.confidence:.0%}) — consider lighter sessions."
+                )
+            elif iv.recommendation == "increase":
+                key_recommendations.append(
+                    f"ML analysis suggests you can safely INCREASE training load "
+                    f"(confidence: {iv.confidence:.0%})."
+                )
+            summary_parts.append(f"Load recommendation: {iv.recommendation}.")
+
         # --- ML Service Summary ---
         if predictions.predictions_summary:
             ps = predictions.predictions_summary

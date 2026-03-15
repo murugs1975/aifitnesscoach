@@ -16,7 +16,7 @@ import asyncio
 import logging
 import time
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 
 from src.agents.base import BaseAgent
@@ -129,12 +129,6 @@ class MultiAgentOrchestrator:
 
         required = set(context.intent.required_agents)
 
-        # Safety rules must ALWAYS be evaluated — a nutrition query could still
-        # conflict with a user's medical conditions, allergies, or dietary
-        # restrictions.  User context is a prerequisite for safety rules.
-        required.add("safety_rules")
-        required.add("user_context")
-
         logger.info(
             "Intent analysis: context_type=%s, required_agents=%s, complexity=%s",
             context.intent.context_type.value,
@@ -142,13 +136,14 @@ class MultiAgentOrchestrator:
             context.intent.query_complexity,
         )
 
-        # ── Phase 2: User Context + Safety Rules (always run) ──
+        # ── Phase 2: User Context + Safety Rules (conditional) ──
         phase2_agents: List[Tuple[str, Any]] = []
 
-        if not context.user_profile:
+        if "user_context" in required and not context.user_profile:
             phase2_agents.append(("user_context", self._agents["user_context"].execute(context)))
 
-        phase2_agents.append(("safety_rules", self._agents["safety_rules"].execute(context)))
+        if "safety_rules" in required:
+            phase2_agents.append(("safety_rules", self._agents["safety_rules"].execute(context)))
 
         if phase2_agents:
             phase2_tasks = [task for _, task in phase2_agents]
@@ -272,7 +267,35 @@ class MultiAgentOrchestrator:
         if user_profile:
             context.user_profile = user_profile
 
+        # Human-readable labels for agents
+        _agent_labels = {
+            "intent_analyzer": "Intent Analysis",
+            "user_context": "User Context",
+            "safety_rules": "Safety Rules",
+            "health_intelligence": "Health Intelligence",
+            "knowledge_evidence": "Knowledge Evidence",
+            "coach_synthesizer": "Coach Synthesizer",
+            "ml_rules_recheck": "ML Rules Re-check",
+        }
+
+        _activity_counter = 0
+
+        def _make_activity(name: str, status: str, message: str, **extra) -> Dict[str, Any]:
+            nonlocal _activity_counter
+            _activity_counter += 1
+            return {
+                "type": "activity",
+                "id": f"{response_id}_{name}_{_activity_counter}",
+                "name": name,
+                "label": _agent_labels.get(name, name),
+                "status": status,
+                "message": message,
+                **extra,
+            }
+
         # ── Phase 1: Intent Analysis (always runs) ──
+        yield _make_activity("intent_analyzer", "start", "Analyzing query intent...")
+
         intent_result = await self._agents["intent_analyzer"].execute(context)
         all_results.append(intent_result)
         if intent_result.output is not None:
@@ -281,8 +304,12 @@ class MultiAgentOrchestrator:
             context.intent = IntentAnalysis()
 
         required = set(context.intent.required_agents)
-        required.add("safety_rules")
-        required.add("user_context")
+        yield _make_activity(
+            "intent_analyzer", "complete",
+            f"Intent: {context.intent.context_type.value}, agents: {list(required)}",
+            duration_ms=intent_result.duration_ms,
+            output_summary=f"context={context.intent.context_type.value}, complexity={context.intent.query_complexity}",
+        )
 
         logger.info(
             "Intent analysis (stream): context_type=%s, required_agents=%s, complexity=%s",
@@ -291,13 +318,18 @@ class MultiAgentOrchestrator:
             context.intent.query_complexity,
         )
 
-        # ── Phase 2: User Context + Safety Rules (always run) ──
+        # ── Phase 2: User Context + Safety Rules (conditional) ──
         phase2_agents: List[Tuple[str, Any]] = []
 
-        if not context.user_profile:
+        if "user_context" in required and not context.user_profile:
             phase2_agents.append(("user_context", self._agents["user_context"].execute(context)))
 
-        phase2_agents.append(("safety_rules", self._agents["safety_rules"].execute(context)))
+        if "safety_rules" in required:
+            phase2_agents.append(("safety_rules", self._agents["safety_rules"].execute(context)))
+
+        # Emit start events for phase 2
+        for name, _ in phase2_agents:
+            yield _make_activity(name, "start", f"Running {_agent_labels.get(name, name)}...")
 
         if phase2_agents:
             phase2_tasks = [task for _, task in phase2_agents]
@@ -305,9 +337,24 @@ class MultiAgentOrchestrator:
             for (name, _), result in zip(phase2_agents, phase2_results):
                 if isinstance(result, Exception):
                     logger.error("Phase 2 agent '%s' raised: %s", name, result)
+                    yield _make_activity(name, "error", str(result), error_message=str(result))
                     result = AgentResult(
                         agent_name=name, success=True, fallback_used=True,
                         error_message=str(result), duration_ms=0.0,
+                    )
+                else:
+                    summary = ""
+                    if name == "user_context" and result.output:
+                        summary = f"Profile loaded, fitness_level={result.output.get('fitness_level', '?')}"
+                    elif name == "safety_rules" and result.output:
+                        n_rules = len(getattr(result.output, 'triggered_rules', []))
+                        n_warnings = len(getattr(result.output, 'safety_warnings', []))
+                        summary = f"{n_rules} rules triggered, {n_warnings} warnings"
+                    yield _make_activity(
+                        name, "complete", f"{_agent_labels.get(name, name)} done",
+                        duration_ms=result.duration_ms,
+                        output_summary=summary,
+                        fallback_used=result.fallback_used,
                     )
                 all_results.append(result)
                 if name == "user_context" and result.output is not None:
@@ -324,15 +371,34 @@ class MultiAgentOrchestrator:
         if "knowledge_evidence" in required:
             phase3_agents.append(("knowledge_evidence", self._agents["knowledge_evidence"].execute(context)))
 
+        # Emit start events for phase 3
+        for name, _ in phase3_agents:
+            yield _make_activity(name, "start", f"Running {_agent_labels.get(name, name)}...")
+
         if phase3_agents:
             phase3_tasks = [task for _, task in phase3_agents]
             phase3_results = await asyncio.gather(*phase3_tasks, return_exceptions=True)
             for (name, _), result in zip(phase3_agents, phase3_results):
                 if isinstance(result, Exception):
                     logger.error("Phase 3 agent '%s' raised: %s", name, result)
+                    yield _make_activity(name, "error", str(result), error_message=str(result))
                     result = AgentResult(
                         agent_name=name, success=True, fallback_used=True,
                         error_message=str(result), duration_ms=0.0,
+                    )
+                else:
+                    summary = ""
+                    if name == "health_intelligence" and result.output:
+                        n_recs = len(getattr(result.output, 'key_recommendations', []))
+                        summary = f"{n_recs} ML recommendations"
+                    elif name == "knowledge_evidence" and result.output:
+                        n_docs = getattr(result.output, 'total_results_found', 0)
+                        summary = f"{n_docs} knowledge docs found"
+                    yield _make_activity(
+                        name, "complete", f"{_agent_labels.get(name, name)} done",
+                        duration_ms=result.duration_ms,
+                        output_summary=summary,
+                        fallback_used=result.fallback_used,
                     )
                 all_results.append(result)
                 if name == "health_intelligence" and result.output is not None:
@@ -342,6 +408,7 @@ class MultiAgentOrchestrator:
 
         # ── Phase 4: ML-dependent Rules Re-evaluation (conditional) ──
         if context.rules_result and context.ml_insights:
+            yield _make_activity("ml_rules_recheck", "start", "Re-evaluating rules with ML data...")
             try:
                 ml_context = self._build_ml_rules_context(context)
                 ml_triggered, ml_warnings = await self._rules_engine.evaluate_ml_dependent_rules(
@@ -351,8 +418,13 @@ class MultiAgentOrchestrator:
                     context.rules_result.triggered_rules.extend(ml_triggered)
                 if ml_warnings:
                     context.rules_result.safety_warnings.extend(ml_warnings)
+                yield _make_activity(
+                    "ml_rules_recheck", "complete",
+                    f"{len(ml_triggered or [])} additional rules, {len(ml_warnings or [])} warnings",
+                )
             except Exception as e:
                 logger.warning("ML-dependent rules re-evaluation failed: %s", e)
+                yield _make_activity("ml_rules_recheck", "error", str(e), error_message=str(e))
 
         # Phases 1-4 complete — notify the caller
         phases_time_ms = (time.time() - start_time) * 1000
@@ -361,6 +433,9 @@ class MultiAgentOrchestrator:
             "response_id": response_id,
             "phases_time_ms": phases_time_ms,
         }
+
+        # Coach synthesizer activity
+        yield _make_activity("coach_synthesizer", "start", "Generating response...")
 
         # ── Phase 5: Coach Synthesizer — streaming ──
         synth_agent: CoachSynthesizerAgent = self._agents["coach_synthesizer"]  # type: ignore[assignment]
@@ -383,6 +458,12 @@ class MultiAgentOrchestrator:
 
         synth_duration_ms = (time.time() - synth_start) * 1000
         full_response_text = "".join(full_text_chunks)
+
+        yield _make_activity(
+            "coach_synthesizer", "complete", "Response generated",
+            duration_ms=synth_duration_ms,
+            output_summary=f"{len(full_response_text)} chars",
+        )
 
         # Post-streaming: extract recommendations and follow-ups from the full text
         clean_text, recommendations = CoachSynthesizerAgent._extract_recommendations(full_response_text)
@@ -528,9 +609,54 @@ class MultiAgentOrchestrator:
         }
 
         if context.user_profile:
-            ml_ctx["fitness_level"] = context.user_profile.get("fitness_level", "")
-            ml_ctx["has_medical_condition"] = bool(context.user_profile.get("medical_conditions"))
-            ml_ctx["has_injury"] = bool(context.user_profile.get("injuries"))
+            profile = context.user_profile
+            ml_ctx["fitness_level"] = profile.get("fitness_level", "")
+            ml_ctx["has_medical_condition"] = bool(profile.get("medical_conditions"))
+            ml_ctx["has_injury"] = bool(profile.get("injuries"))
+            ml_ctx["has_allergy"] = bool(profile.get("allergies"))
+            ml_ctx["has_dietary_restriction"] = bool(profile.get("dietary_restrictions"))
+
+            # Raw lists for contains_any operator
+            ml_ctx["medical_conditions"] = profile.get("medical_conditions") or []
+            ml_ctx["injuries"] = profile.get("injuries") or []
+            ml_ctx["allergies"] = profile.get("allergies") or []
+            ml_ctx["dietary_restrictions"] = profile.get("dietary_restrictions") or []
+            ml_ctx["fitness_goals"] = profile.get("goals") or []
+
+            # Derived fields
+            dob = profile.get("date_of_birth")
+            if dob and isinstance(dob, str) and len(dob) >= 8:
+                try:
+                    birth = date.fromisoformat(dob)
+                    today = date.today()
+                    ml_ctx["age"] = today.year - birth.year - (
+                        (today.month, today.day) < (birth.month, birth.day)
+                    )
+                except (ValueError, TypeError):
+                    pass
+
+            lw = profile.get("latest_weight")
+            if lw and lw.get("bmi"):
+                ml_ctx["bmi"] = lw["bmi"]
+
+            # Health metrics
+            recent_sleep = profile.get("recent_sleep")
+            if recent_sleep and recent_sleep.get("avg_minutes_asleep"):
+                ml_ctx["sleep_duration_hours"] = round(recent_sleep["avg_minutes_asleep"] / 60, 1)
+
+            recent_activity = profile.get("recent_activity")
+            if recent_activity:
+                ml_ctx["avg_daily_steps"] = recent_activity.get("avg_steps")
+                latest_date = recent_activity.get("latest_date")
+                if latest_date:
+                    try:
+                        last = date.fromisoformat(latest_date)
+                        ml_ctx["days_since_last_workout"] = (date.today() - last).days
+                    except (ValueError, TypeError):
+                        pass
+
+            if lw and lw.get("fat_pct"):
+                ml_ctx["body_fat_pct"] = lw["fat_pct"]
 
         if context.ml_insights:
             preds = context.ml_insights.predictions
@@ -657,6 +783,7 @@ class MultiAgentOrchestrator:
                 "weight_trend": ml_insights.predictions.weight_trend.model_dump() if ml_insights.predictions.weight_trend else None,
                 "predictions_summary": ml_insights.predictions.predictions_summary.model_dump() if ml_insights.predictions.predictions_summary else None,
                 "confidence_score": ml_insights.predictions.confidence_score,
+                "diagnostics": ml_insights.predictions.diagnostics.model_dump() if ml_insights.predictions.diagnostics else None,
             },
             rag_explanation={
                 "search_results": [r.model_dump() for r in rag_context.search_results[:5]],

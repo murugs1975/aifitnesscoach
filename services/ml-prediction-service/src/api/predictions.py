@@ -106,6 +106,23 @@ async def get_models_status():
             )
         )
 
+    # LightGBM models from MLModelLoader
+    lgbm_models = [
+        ("lgbm_adherence", engine.ml_model_loader.adherence_available, {"roc_auc": 0.738}),
+        ("lgbm_fatigue", engine.ml_model_loader.fatigue_available, {"rmse": 0.458}),
+        ("lgbm_intervention", engine.ml_model_loader.intervention_available, {"macro_f1": 0.883}),
+    ]
+    for name, available, metrics in lgbm_models:
+        models.append(
+            ModelStatus(
+                name=name,
+                version="1.0.0",
+                status="loaded" if available else "not_loaded",
+                last_trained=datetime(2025, 1, 15),
+                accuracy_metrics=metrics,
+            )
+        )
+
     return ModelsStatusResponse(models=models, timestamp=datetime.utcnow())
 
 

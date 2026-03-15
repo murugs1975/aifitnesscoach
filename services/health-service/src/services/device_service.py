@@ -263,9 +263,9 @@ class DeviceService:
         if user_id is not None:
             conditions.append(model_cls.user_id == user_id)
         if start_date:
-            conditions.append(date_col >= start_date)
+            conditions.append(date_col >= date.fromisoformat(start_date))
         if end_date:
-            conditions.append(date_col <= end_date)
+            conditions.append(date_col <= date.fromisoformat(end_date))
 
         if conditions:
             stmt = stmt.where(and_(*conditions))
@@ -364,9 +364,9 @@ class DeviceService:
         if user_id is not None:
             conditions.append(Heartrate.user_id == user_id)
         if start_date:
-            conditions.append(Heartrate.recorded_at >= start_date)
+            conditions.append(Heartrate.recorded_at >= datetime.fromisoformat(start_date))
         if end_date:
-            conditions.append(Heartrate.recorded_at <= end_date)
+            conditions.append(Heartrate.recorded_at <= datetime.fromisoformat(end_date))
         if conditions:
             stmt = stmt.where(and_(*conditions))
 

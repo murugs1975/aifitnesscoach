@@ -104,6 +104,13 @@ class CoachSynthesizerAgent(BaseAgent):
         elif context.coaching_query and context.coaching_query.context_type:
             context_type = context.coaching_query.context_type
 
+        # Determine query complexity and plan generation
+        query_complexity = "moderate"
+        generates_plan = False
+        if context.intent is not None:
+            query_complexity = context.intent.query_complexity or "moderate"
+            generates_plan = context.intent.generates_plan
+
         # 3. Call the LLM
         response_text = await llm_service.generate_response(
             query=context.query,
@@ -113,6 +120,8 @@ class CoachSynthesizerAgent(BaseAgent):
             user_profile=user_profile,
             context_type=context_type,
             max_length=context.max_response_length,
+            query_complexity=query_complexity,
+            generates_plan=generates_plan,
         )
 
         # 4. Extract structured recommendations
@@ -182,6 +191,13 @@ class CoachSynthesizerAgent(BaseAgent):
         elif context.coaching_query and context.coaching_query.context_type:
             context_type = context.coaching_query.context_type
 
+        # Determine query complexity and plan generation
+        query_complexity = "moderate"
+        generates_plan = False
+        if context.intent is not None:
+            query_complexity = context.intent.query_complexity or "moderate"
+            generates_plan = context.intent.generates_plan
+
         # 3. Stream from the LLM
         async for chunk in llm_service.generate_response_stream(
             query=context.query,
@@ -191,6 +207,8 @@ class CoachSynthesizerAgent(BaseAgent):
             user_profile=user_profile,
             context_type=context_type,
             max_length=context.max_response_length,
+            query_complexity=query_complexity,
+            generates_plan=generates_plan,
         ):
             yield chunk
 

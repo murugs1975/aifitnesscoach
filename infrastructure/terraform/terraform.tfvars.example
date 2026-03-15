@@ -26,7 +26,7 @@ alert_email = ""                           # e.g. "ops@yourdomain.com"
 #   Dev:  "db-f1-micro"       (shared vCPU, 0.6 GB RAM, ~$9/mo)
 #   Prod: "db-custom-2-7680"  (2 vCPU, 7.5 GB RAM, ~$95/mo)
 db_tier     = "db-f1-micro"
-db_password = "CHANGE-ME-to-a-secure-password"
+db_password = "CHANGE-ME-to-a-secure-password"   # Generate: openssl rand -base64 24 | tr -d '/+=' | head -c 24
 
 # ── Secrets (stored in Secret Manager, injected into Cloud Run) ──────────────
 

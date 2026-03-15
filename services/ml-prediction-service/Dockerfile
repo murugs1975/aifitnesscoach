@@ -35,6 +35,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     ML_INFERENCE_MODE=hybrid \
     ML_ARTIFACT_PATH=/app/models/ai_coach_mvp_models.joblib
 
+# Install LightGBM runtime dependency (OpenMP)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
 # Create non-root user for security
 RUN groupadd --gid 1000 appgroup && \
     useradd --uid 1000 --gid appgroup --shell /bin/bash --create-home appuser
@@ -58,6 +63,12 @@ RUN mkdir -p /app/models /app/logs && \
 # Bundle notebook-trained artifacts into the image for Cloud Run inference.
 COPY --chown=appuser:appgroup output/jupyter-notebook/artifacts/ai_coach_mvp_models.joblib /app/models/ai_coach_mvp_models.joblib
 COPY --chown=appuser:appgroup output/jupyter-notebook/artifacts/whoop_mvp_models.joblib /app/models/whoop_mvp_models.joblib
+
+# Bundle LightGBM model artifacts (adherence, fatigue, intervention).
+COPY --chown=appuser:appgroup services/ml-prediction-service/models/adherence_model.joblib /app/models/adherence_model.joblib
+COPY --chown=appuser:appgroup services/ml-prediction-service/models/fatigue_model.joblib /app/models/fatigue_model.joblib
+COPY --chown=appuser:appgroup services/ml-prediction-service/models/intervention_model.joblib /app/models/intervention_model.joblib
+COPY --chown=appuser:appgroup services/ml-prediction-service/models/model_metadata.json /app/models/model_metadata.json
 
 # Switch to non-root user
 USER appuser

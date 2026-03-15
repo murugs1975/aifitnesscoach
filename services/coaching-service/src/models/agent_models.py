@@ -43,6 +43,7 @@ class IntentAnalysis(BaseModel):
     )
     urgency_level: str = "normal"
     query_complexity: str = "moderate"
+    generates_plan: bool = False
     reasoning: str = ""
 
 

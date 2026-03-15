@@ -147,6 +147,8 @@ export interface PipelineExplanation {
     insights_summary: string;
     key_recommendations: string[];
     data_quality_score: number;
+    confidence_score: number;
+    // Legacy prediction fields
     workout_prediction?: {
       optimal_intensity: number;
       recommended_duration_minutes: number;
@@ -160,7 +162,33 @@ export interface PipelineExplanation {
       overtraining_risk: number;
       risk_factors: string[];
     } | null;
-    confidence_score: number;
+    // All 10 ML prediction fields
+    fatigue?: { fatigue_score: number; trend: string; prediction_window_hours: number } | null;
+    injury_risk?: { risk_level: string; risk_score: number; acwr: number } | null;
+    readiness?: { readiness_score: number; category: string; suggested_intensity: string } | null;
+    recovery?: { estimated_recovery_hours: number; ready_for_training?: string | null } | null;
+    anomalies?: { anomalies_detected: boolean; anomaly_count: number; overall_health_status: string } | null;
+    sleep_quality?: { score: number; efficiency: number; trend: string } | null;
+    goal_progress?: { forecasts_count: number; overall_on_track_pct: number } | null;
+    calorie_balance?: { avg_daily_burn: number; avg_daily_intake?: number | null; avg_net_balance?: number | null; balance_class: string } | null;
+    workout_adherence?: { adherence_score: number; completion_rate: number; current_streak_days: number } | null;
+    weight_trend?: { current_weight_kg?: number | null; rate_per_week_kg: number; rate_class: string } | null;
+    predictions_summary?: { overall_status: string; primary_recommendation: string; alerts: string[] } | null;
+    // Service diagnostics
+    diagnostics?: {
+      ml_service_called: boolean;
+      ml_service_response_time_ms: number;
+      notebook_models_loaded: boolean;
+      lgbm_models_loaded: { adherence: boolean; fatigue: boolean; intervention: boolean };
+      model_evaluations: Array<{
+        model_name: string;
+        display_name: string;
+        status: 'evaluated' | 'fallback' | 'skipped' | 'error';
+        input_data_available: string;
+        output: Record<string, unknown>;
+        reason: string;
+      }>;
+    } | null;
   };
   rag_explanation: {
     search_results: Array<{
@@ -191,6 +219,20 @@ export interface PipelineExplanation {
   confidence_score: number;
   confidence_breakdown: string;
   total_response_time_ms: number;
+}
+
+export interface ChatStreamActivity {
+  id: string;
+  name: string;
+  label?: string;
+  status: 'start' | 'complete' | 'error';
+  message: string;
+  output_summary?: string;
+  duration_ms?: number;
+  fallback_used?: boolean;
+  input?: Record<string, unknown>;
+  output?: Record<string, unknown>;
+  error_message?: string;
 }
 
 export interface SaveToPlanResponse {

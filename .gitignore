@@ -187,9 +187,3 @@ tmp/
 *.bak
 *.backup
 *.orig
-
-# ============================================
-# Project-Specific Exclusions
-# ============================================
-mobile-app/
-.claude/

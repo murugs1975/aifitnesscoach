@@ -21,6 +21,20 @@ class Settings(BaseSettings):
     # Pub/Sub
     pubsub_topic: str = "health-events"
 
+    # Fitbit OAuth
+    fitbit_client_id: str = ""
+    fitbit_client_secret: str = ""
+    fitbit_redirect_uri: str = "http://localhost:8002/callback/fitbit"
+
+    # Token encryption (Fernet-compatible base64 key)
+    encryption_key: str = ""
+
+    # Sync configuration
+    historical_import_days: int = 30
+
+    # Frontend URL for OAuth callback redirects
+    frontend_url: str = "http://localhost:3000"
+
     class Config:
         env_file = ".env"
         case_sensitive = False

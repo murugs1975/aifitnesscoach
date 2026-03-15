@@ -4,12 +4,12 @@ import { useUploadFiles, useUploadHistory, useActiveSources, useJobStatus, type 
 import type { UploadJobDetail } from '@/services/upload-service';
 import {
   useUserSyncDevices,
-  useConnectDevice,
   useDisconnectDevice,
   useUpdateSyncConfig,
-  useSetManualCredentials,
   useTriggerSync,
   useSyncHistory,
+  useGetOAuthUrl,
+  useSyncRecords,
 } from '@/hooks/useSync';
 import type { DeviceWithSync } from '@/services/sync-service';
 import {
@@ -28,11 +28,11 @@ import {
   WifiOff,
   Play,
   Settings,
-  ChevronDown,
-  ChevronUp,
   X,
   Info,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import clsx from 'clsx';
 
@@ -47,9 +47,9 @@ const DEVICE_OPTIONS = [
 type DeviceType = (typeof DEVICE_OPTIONS)[number]['value'];
 
 const SYNC_PROVIDERS = [
-  { id: 'fitbit', name: 'Fitbit', description: 'Sync activity, heart rate, sleep, and weight data' },
-  { id: 'google_fit', name: 'Google Fit', description: 'Health Connect / Google Fit data sync' },
-  { id: 'apple_health', name: 'Apple HealthKit', description: 'Sync data from Apple Health' },
+  { id: 'fitbit', name: 'Fitbit', description: 'Sync activity, heart rate, sleep, and weight data', comingSoon: false },
+  { id: 'google_fit', name: 'Google Fit', description: 'Health Connect / Google Fit data sync', comingSoon: true },
+  { id: 'apple_health', name: 'Apple HealthKit', description: 'Sync data from Apple Health', comingSoon: true },
 ] as const;
 
 const FREQUENCY_OPTIONS = [
@@ -65,7 +65,7 @@ type FileStatus = 'pending' | 'uploading' | 'done' | 'error';
 // ── Main Page ──────────────────────────────────────────────
 
 export default function MyDevicesPage() {
-  const [activeTab, setActiveTab] = useState<'upload' | 'sync'>('upload');
+  const [activeTab, setActiveTab] = useState<'upload' | 'sync'>('sync');
   const { user } = useAuth();
 
   return (
@@ -80,18 +80,6 @@ export default function MyDevicesPage() {
       {/* Tab bar */}
       <div className="flex gap-1 bg-gray-100 rounded-lg p-1 w-fit">
         <button
-          onClick={() => setActiveTab('upload')}
-          className={clsx(
-            'flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors',
-            activeTab === 'upload'
-              ? 'bg-white text-primary-700 shadow-sm'
-              : 'text-gray-600 hover:text-gray-900'
-          )}
-        >
-          <FileUp className="w-4 h-4" />
-          Upload Data
-        </button>
-        <button
           onClick={() => setActiveTab('sync')}
           className={clsx(
             'flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors',
@@ -102,6 +90,18 @@ export default function MyDevicesPage() {
         >
           <RefreshCw className="w-4 h-4" />
           Auto Sync
+        </button>
+        <button
+          onClick={() => setActiveTab('upload')}
+          className={clsx(
+            'flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors',
+            activeTab === 'upload'
+              ? 'bg-white text-primary-700 shadow-sm'
+              : 'text-gray-600 hover:text-gray-900'
+          )}
+        >
+          <FileUp className="w-4 h-4" />
+          Upload Data
         </button>
       </div>
 
@@ -561,8 +561,26 @@ function UploadDataTab() {
 // ── Auto Sync Tab ──────────────────────────────────────────
 
 function AutoSyncTab({ userId }: { userId: string | undefined }) {
-  const { data: devices = [], isLoading } = useUserSyncDevices(userId);
-  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
+  const { data: devices = [], isLoading, refetch } = useUserSyncDevices(userId);
+  const [oauthMessage, setOauthMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Detect OAuth callback redirect params (e.g., ?provider=fitbit&status=connected)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const provider = params.get('provider');
+    const status = params.get('status');
+    if (provider && status) {
+      if (status === 'connected') {
+        setOauthMessage({ type: 'success', text: `${provider.charAt(0).toUpperCase() + provider.slice(1)} connected successfully!` });
+        refetch();
+      } else if (status === 'error') {
+        const msg = params.get('message') || 'Connection failed';
+        setOauthMessage({ type: 'error', text: `${provider.charAt(0).toUpperCase() + provider.slice(1)} connection failed: ${msg}` });
+      }
+      // Clean URL params without reload
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, [refetch]);
 
   if (isLoading) {
     return (
@@ -574,6 +592,29 @@ function AutoSyncTab({ userId }: { userId: string | undefined }) {
 
   return (
     <div className="space-y-6">
+      {oauthMessage && (
+        <div
+          className={clsx(
+            'px-4 py-3 rounded-lg text-sm flex items-center justify-between',
+            oauthMessage.type === 'success'
+              ? 'bg-green-50 text-green-800 border border-green-200'
+              : 'bg-red-50 text-red-800 border border-red-200'
+          )}
+        >
+          <span className="flex items-center gap-2">
+            {oauthMessage.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4" />
+            ) : (
+              <AlertCircle className="w-4 h-4" />
+            )}
+            {oauthMessage.text}
+          </span>
+          <button onClick={() => setOauthMessage(null)} className="text-gray-500 hover:text-gray-700">
+            <XCircle className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       <div>
         <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
           <Settings className="w-5 h-5 text-primary-600" />
@@ -588,52 +629,76 @@ function AutoSyncTab({ userId }: { userId: string | undefined }) {
                 provider={provider}
                 device={device}
                 userId={userId!}
-                onSelect={() => setSelectedDeviceId(device?.id ?? null)}
-                isSelected={selectedDeviceId === device?.id}
+                comingSoon={provider.comingSoon}
               />
             );
           })}
         </div>
       </div>
 
-      {selectedDeviceId && userId && (
-        <SyncHistoryPanel userId={userId} deviceId={selectedDeviceId} />
-      )}
     </div>
   );
 }
 
 // ── Device Connection Card ─────────────────────────────────
 
+// Fact tables that each platform syncs — shown in the Sync Activity panel
+// for completed jobs so the user can see exactly what data was updated.
+const PLATFORM_TABLES: Record<string, string[]> = {
+  fitbit: ['Daily Activity', 'Sleep (Daily)', 'Sleep (Minute)', 'Heart Rate', 'Weight'],
+};
+
 function DeviceConnectionCard({
   provider,
   device,
   userId,
-  onSelect,
-  isSelected,
+  comingSoon,
 }: {
   provider: (typeof SYNC_PROVIDERS)[number];
   device: DeviceWithSync | undefined;
   userId: string;
-  onSelect: () => void;
-  isSelected: boolean;
+  comingSoon: boolean;
 }) {
-  const [showCredentials, setShowCredentials] = useState(false);
-  const connectMutation = useConnectDevice();
+  const [connectError, setConnectError] = useState<string | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const [recordsSyncId, setRecordsSyncId] = useState<string | null>(null);
+  const [recordsSyncDate, setRecordsSyncDate] = useState('');
   const disconnectMutation = useDisconnectDevice();
   const updateSyncMutation = useUpdateSyncConfig();
   const triggerSyncMutation = useTriggerSync();
+  const oauthUrlMutation = useGetOAuthUrl();
+  const { data: history = [], isLoading: historyLoading } = useSyncHistory(
+    showHistory ? userId : undefined,
+    showHistory && device ? device.id : null,
+  );
+  const { data: syncRecords, isLoading: recordsLoading } = useSyncRecords(
+    recordsSyncId ? userId : undefined,
+    recordsSyncId,
+  );
 
   const isConnected = device?.connectionStatus === 'connected';
 
-  const handleConnect = async () => {
-    await connectMutation.mutateAsync({
-      userId,
-      data: {
-        provider: provider.id as any,
-        authorizationCode: 'manual_connect',
-      },
-    });
+  const handleConnectAndSync = async () => {
+    setConnectError(null);
+    try {
+      if (isConnected && device) {
+        // Already connected — just sync
+        await triggerSyncMutation.mutateAsync({ userId, deviceId: device.id });
+      } else if (provider.id === 'fitbit') {
+        // OAuth flow: redirect to Fitbit consent page
+        const { authorizationUrl } = await oauthUrlMutation.mutateAsync({
+          userId,
+          provider: provider.id,
+        });
+        window.location.href = authorizationUrl;
+      }
+    } catch (err: any) {
+      const raw = err?.detail || err?.message || '';
+      // Don't show raw Pydantic / server traces — keep message short and readable
+      const msg = typeof raw === 'string' && raw.length < 150 ? raw : 'Action failed. Please try again.';
+      setConnectError(msg);
+    }
   };
 
   const handleDisconnect = async () => {
@@ -659,17 +724,9 @@ function DeviceConnectionCard({
     });
   };
 
-  const handleSyncNow = async () => {
-    if (!device) return;
-    await triggerSyncMutation.mutateAsync({ userId, deviceId: device.id });
-  };
-
   return (
     <div
-      className={clsx(
-        'bg-white rounded-xl border shadow-sm p-5 transition-colors',
-        isSelected ? 'border-primary-500 ring-1 ring-primary-200' : 'border-gray-200'
-      )}
+      className="bg-white rounded-xl border border-gray-200 shadow-sm p-5"
     >
       {/* Header */}
       <div className="flex items-start justify-between mb-3">
@@ -677,7 +734,11 @@ function DeviceConnectionCard({
           <h3 className="font-semibold text-gray-900">{provider.name}</h3>
           <p className="text-xs text-gray-500 mt-0.5">{provider.description}</p>
         </div>
-        {isConnected ? (
+        {comingSoon ? (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full bg-amber-100 text-amber-700">
+            Coming Soon
+          </span>
+        ) : isConnected ? (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full bg-green-100 text-green-700">
             <Wifi className="w-3 h-3" />
             Connected
@@ -690,259 +751,675 @@ function DeviceConnectionCard({
         )}
       </div>
 
-      {/* Connected device controls */}
-      {isConnected && device && (
-        <div className="space-y-3 border-t border-gray-100 pt-3">
-          {/* Auto-sync toggle */}
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-gray-700">Auto Sync</span>
-            <button
-              onClick={handleToggleSync}
-              disabled={updateSyncMutation.isPending}
-              className={clsx(
-                'relative inline-flex h-6 w-11 items-center rounded-full transition-colors',
-                device.syncEnabled ? 'bg-primary-600' : 'bg-gray-300'
-              )}
-            >
-              <span
-                className={clsx(
-                  'inline-block h-4 w-4 transform rounded-full bg-white transition-transform',
-                  device.syncEnabled ? 'translate-x-6' : 'translate-x-1'
-                )}
-              />
-            </button>
-          </div>
-
-          {/* Frequency selector */}
-          {device.syncEnabled && (
+      {/* Controls */}
+      <div className="space-y-3 border-t border-gray-100 pt-3">
+        {/* Connected: auto-sync toggle + frequency + last sync info */}
+        {isConnected && device && (
+          <>
             <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">Sync Frequency</label>
-              <select
-                value={device.syncFrequency}
-                onChange={(e) => handleFrequencyChange(e.target.value)}
-                className="w-full text-sm border border-gray-300 rounded-lg px-3 py-1.5 focus:ring-primary-500 focus:border-primary-500"
-              >
-                {FREQUENCY_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              {device.nextSyncAt && (
-                <p className="text-xs text-gray-400 mt-1">
-                  Next sync: {new Date(device.nextSyncAt).toLocaleString()}
-                </p>
-              )}
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-gray-700">Auto Sync</span>
+                <button
+                  onClick={handleToggleSync}
+                  disabled={updateSyncMutation.isPending}
+                  className={clsx(
+                    'relative inline-flex h-6 w-11 items-center rounded-full transition-colors',
+                    device.syncEnabled ? 'bg-primary-600' : 'bg-gray-300'
+                  )}
+                >
+                  <span
+                    className={clsx(
+                      'inline-block h-4 w-4 transform rounded-full bg-white transition-transform',
+                      device.syncEnabled ? 'translate-x-6' : 'translate-x-1'
+                    )}
+                  />
+                </button>
+              </div>
+              <p className="text-xs text-gray-400 mt-1">
+                {device.syncEnabled
+                  ? device.nextSyncAt
+                    ? `Next sync: ${new Date(device.nextSyncAt).toLocaleString()}`
+                    : 'Enabled — syncs automatically on schedule'
+                  : 'Enable to sync automatically on a schedule'}
+              </p>
             </div>
-          )}
 
-          {/* Last sync info */}
-          {device.lastSyncAt && (
-            <p className="text-xs text-gray-400">
-              Last synced: {new Date(device.lastSyncAt).toLocaleString()}
-            </p>
-          )}
-          {device.lastSyncStatus === 'failed' && device.lastSyncError && (
-            <p className="text-xs text-red-500">Error: {device.lastSyncError}</p>
-          )}
-
-          {/* Actions */}
-          <div className="flex gap-2 pt-1">
-            <button
-              onClick={handleSyncNow}
-              disabled={triggerSyncMutation.isPending}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-primary-50 text-primary-700 rounded-lg hover:bg-primary-100 disabled:opacity-50 transition-colors"
-            >
-              {triggerSyncMutation.isPending ? (
-                <Loader2 className="w-3 h-3 animate-spin" />
-              ) : (
-                <Play className="w-3 h-3" />
-              )}
-              Sync Now
-            </button>
-            <button
-              onClick={() => onSelect()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-600 rounded-lg hover:bg-gray-100 transition-colors"
-            >
-              <Clock className="w-3 h-3" />
-              History
-            </button>
-            <button
-              onClick={handleDisconnect}
-              disabled={disconnectMutation.isPending}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 rounded-lg hover:bg-red-50 disabled:opacity-50 transition-colors ml-auto"
-            >
-              <Trash2 className="w-3 h-3" />
-              Disconnect
-            </button>
-          </div>
-
-          {device.hasApiCredentials && (
-            <p className="text-xs text-green-600 flex items-center gap-1">
-              <CheckCircle2 className="w-3 h-3" />
-              API credentials configured
-            </p>
-          )}
-        </div>
-      )}
-
-      {/* Not connected — options to connect */}
-      {!isConnected && (
-        <div className="space-y-3 border-t border-gray-100 pt-3">
-          <button
-            onClick={handleConnect}
-            disabled={connectMutation.isPending}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 transition-colors"
-          >
-            {connectMutation.isPending ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Wifi className="w-4 h-4" />
+            {device.syncEnabled && (
+              <div>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Sync Frequency</label>
+                <select
+                  value={device.syncFrequency}
+                  onChange={(e) => handleFrequencyChange(e.target.value)}
+                  className="w-full text-sm border border-gray-300 rounded-lg px-3 py-1.5 focus:ring-primary-500 focus:border-primary-500"
+                >
+                  {FREQUENCY_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                {device.nextSyncAt && (
+                  <p className="text-xs text-gray-400 mt-1">
+                    Next sync: {new Date(device.nextSyncAt).toLocaleString()}
+                  </p>
+                )}
+              </div>
             )}
-            Connect via OAuth
-          </button>
 
-          <button
-            onClick={() => setShowCredentials(!showCredentials)}
-            className="w-full flex items-center justify-center gap-1 text-xs text-gray-500 hover:text-gray-700"
-          >
-            {showCredentials ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-            Enter Credentials Manually
-          </button>
+            {device.lastSyncAt && (
+              <p className="text-xs text-gray-400">
+                Last synced: {new Date(device.lastSyncAt).toLocaleString()}
+              </p>
+            )}
+            {device.lastSyncStatus === 'failed' && device.lastSyncError && (
+              <p className="text-xs text-red-500">Error: {device.lastSyncError}</p>
+            )}
+          </>
+        )}
 
-          {showCredentials && device && (
-            <ManualCredentialsForm userId={userId} deviceId={device.id} />
+        {/* Primary action: Connect and Sync */}
+        <button
+          onClick={handleConnectAndSync}
+          disabled={comingSoon || oauthUrlMutation.isPending || triggerSyncMutation.isPending}
+          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        >
+          {(oauthUrlMutation.isPending || triggerSyncMutation.isPending) ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : isConnected ? (
+            <Play className="w-4 h-4" />
+          ) : (
+            <Wifi className="w-4 h-4" />
           )}
+          {comingSoon ? 'Coming Soon' : 'Connect and Sync'}
+        </button>
 
-          {showCredentials && !device && (
-            <p className="text-xs text-gray-400 text-center">
-              Click "Connect via OAuth" first to create the device record, then add credentials.
-            </p>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
+        {connectError && (
+          <p className="text-xs text-red-600 flex items-center gap-1">
+            <AlertCircle className="w-3 h-3 shrink-0" />
+            {connectError}
+          </p>
+        )}
 
-// ── Manual Credentials Form ────────────────────────────────
+        {/* Secondary actions when connected */}
+        {isConnected && device && (
+          <>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setShowHistory((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-600 rounded-lg hover:bg-gray-100 transition-colors"
+              >
+                <Clock className="w-3 h-3" />
+                Sync Activity
+                {showHistory ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+              </button>
+              <button
+                onClick={() => setConfirmDisconnect(true)}
+                disabled={disconnectMutation.isPending}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 rounded-lg hover:bg-red-50 disabled:opacity-50 transition-colors ml-auto"
+              >
+                <Trash2 className="w-3 h-3" />
+                Disconnect
+              </button>
+            </div>
 
-function ManualCredentialsForm({ userId, deviceId }: { userId: string; deviceId: string }) {
-  const [apiBaseUrl, setApiBaseUrl] = useState('');
-  const [clientId, setClientId] = useState('');
-  const [clientSecret, setClientSecret] = useState('');
-  const [apiKey, setApiKey] = useState('');
-  const setCredsMutation = useSetManualCredentials();
-
-  const handleSave = async () => {
-    await setCredsMutation.mutateAsync({
-      userId,
-      deviceId,
-      creds: {
-        ...(apiBaseUrl && { apiBaseUrl }),
-        ...(clientId && { clientId }),
-        ...(clientSecret && { clientSecret }),
-        ...(apiKey && { apiKey }),
-      },
-    });
-  };
-
-  return (
-    <div className="space-y-2 bg-gray-50 rounded-lg p-3">
-      <input
-        type="text"
-        placeholder="API Base URL"
-        value={apiBaseUrl}
-        onChange={(e) => setApiBaseUrl(e.target.value)}
-        className="w-full text-xs border border-gray-300 rounded px-2.5 py-1.5 focus:ring-primary-500 focus:border-primary-500"
-      />
-      <input
-        type="text"
-        placeholder="Client ID"
-        value={clientId}
-        onChange={(e) => setClientId(e.target.value)}
-        className="w-full text-xs border border-gray-300 rounded px-2.5 py-1.5 focus:ring-primary-500 focus:border-primary-500"
-      />
-      <input
-        type="password"
-        placeholder="Client Secret"
-        value={clientSecret}
-        onChange={(e) => setClientSecret(e.target.value)}
-        className="w-full text-xs border border-gray-300 rounded px-2.5 py-1.5 focus:ring-primary-500 focus:border-primary-500"
-      />
-      <input
-        type="password"
-        placeholder="API Key"
-        value={apiKey}
-        onChange={(e) => setApiKey(e.target.value)}
-        className="w-full text-xs border border-gray-300 rounded px-2.5 py-1.5 focus:ring-primary-500 focus:border-primary-500"
-      />
-      <button
-        onClick={handleSave}
-        disabled={setCredsMutation.isPending || (!apiBaseUrl && !clientId && !clientSecret && !apiKey)}
-        className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-primary-600 text-white rounded hover:bg-primary-700 disabled:opacity-50 transition-colors"
-      >
-        {setCredsMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : null}
-        Save Credentials
-      </button>
-      {setCredsMutation.isError && (
-        <p className="text-xs text-red-500">Failed to save credentials.</p>
-      )}
-      {setCredsMutation.isSuccess && (
-        <p className="text-xs text-green-600">Credentials saved successfully.</p>
-      )}
-    </div>
-  );
-}
-
-// ── Sync History Panel ─────────────────────────────────────
-
-function SyncHistoryPanel({ userId, deviceId }: { userId: string; deviceId: string }) {
-  const { data: history = [], isLoading } = useSyncHistory(userId, deviceId);
-
-  return (
-    <div className="bg-white rounded-xl border border-gray-200 shadow-sm">
-      <div className="px-6 py-4 border-b border-gray-200">
-        <h2 className="text-lg font-semibold text-gray-900">Sync History</h2>
+            {/* Collapsible sync activity log */}
+            {showHistory && (
+              <div className="border border-gray-100 rounded-lg bg-gray-50 p-3 space-y-2">
+                <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Recent Syncs</p>
+                {historyLoading ? (
+                  <div className="flex items-center gap-2 py-2">
+                    <Loader2 className="w-3 h-3 animate-spin text-gray-400" />
+                    <span className="text-xs text-gray-400">Loading...</span>
+                  </div>
+                ) : history.length === 0 ? (
+                  <p className="text-xs text-gray-400 py-1">No syncs yet. Click "Connect and Sync" to pull your data.</p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {history.slice(0, 5).map((entry) => (
+                      <li key={entry.syncId} className="flex items-start gap-2 text-xs">
+                        {entry.status === 'completed' ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-green-500 shrink-0 mt-0.5" />
+                        ) : entry.status === 'failed' ? (
+                          <AlertCircle className="w-3.5 h-3.5 text-red-500 shrink-0 mt-0.5" />
+                        ) : (
+                          <Loader2 className="w-3.5 h-3.5 text-blue-500 animate-spin shrink-0 mt-0.5" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={clsx('font-medium capitalize', {
+                              'text-green-700': entry.status === 'completed',
+                              'text-red-700': entry.status === 'failed',
+                              'text-blue-700': entry.status === 'syncing' || entry.status === 'queued',
+                            })}>
+                              {entry.status}
+                            </span>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <span className="text-gray-400">
+                                {entry.metricsSynced > 0 ? `${entry.metricsSynced} records` : ''}
+                              </span>
+                              {entry.status === 'completed' && (
+                                <button
+                                  onClick={() => {
+                                    setRecordsSyncId(entry.syncId);
+                                    setRecordsSyncDate(
+                                      entry.completedAt
+                                        ? new Date(entry.completedAt).toLocaleString()
+                                        : ''
+                                    );
+                                  }}
+                                  title="View synced records"
+                                  className="p-0.5 text-gray-400 hover:text-blue-600 transition-colors"
+                                >
+                                  <Info className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          {entry.completedAt && (
+                            <p className="text-gray-400">{new Date(entry.completedAt).toLocaleString()}</p>
+                          )}
+                          {entry.status === 'completed' && PLATFORM_TABLES[entry.platform] && (
+                            <div className="mt-1 space-y-0.5">
+                              {PLATFORM_TABLES[entry.platform]!.map((t) => (
+                                <div key={t} className="flex items-center gap-1 text-gray-500">
+                                  <CheckCircle2 className="w-3 h-3 text-green-500 shrink-0" />
+                                  {t}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          {entry.error && (
+                            <p className="text-red-500 truncate">{entry.error}</p>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </>
+        )}
       </div>
-      {isLoading ? (
-        <div className="flex justify-center py-8">
-          <Loader2 className="w-5 h-5 animate-spin text-gray-400" />
-        </div>
-      ) : !history.length ? (
-        <div className="p-8 text-center text-sm text-gray-500">No sync history yet.</div>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-gray-50">
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Time</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Platform</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Metrics</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Error</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {history.map((entry) => (
-                <tr key={entry.syncId} className="hover:bg-gray-50">
-                  <td className="px-6 py-3 text-gray-700">
-                    {entry.startedAt ? new Date(entry.startedAt).toLocaleString() : '—'}
-                  </td>
-                  <td className="px-6 py-3 text-gray-700 capitalize">{entry.platform.replace('_', ' ')}</td>
-                  <td className="px-6 py-3">
-                    <StatusBadge status={entry.status} />
-                  </td>
-                  <td className="px-6 py-3 text-gray-700">{entry.metricsSynced}</td>
-                  <td className="px-6 py-3 text-gray-500 text-xs max-w-[200px] truncate">
-                    {entry.error || '—'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+
+      {/* Sync Records Modal */}
+      {recordsSyncId && (
+        <SyncRecordsModal
+          syncDate={recordsSyncDate}
+          data={syncRecords}
+          isLoading={recordsLoading}
+          onClose={() => setRecordsSyncId(null)}
+        />
+      )}
+
+      {/* Disconnect Confirmation Modal */}
+      {confirmDisconnect && (
+        <div
+          className="fixed inset-0 bg-black/40 flex items-center justify-center z-50"
+          onClick={() => setConfirmDisconnect(false)}
+        >
+          <div
+            className="bg-white rounded-xl shadow-xl p-6 max-w-sm w-full mx-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="font-semibold text-gray-900 mb-2">Disconnect {provider.name}?</h3>
+            <p className="text-sm text-gray-600 mb-5">
+              This will remove your {provider.name} connection and stop all automatic syncing.
+              Your existing health data will not be deleted.
+            </p>
+            <div className="flex gap-3 justify-end">
+              <button
+                onClick={() => setConfirmDisconnect(false)}
+                className="px-4 py-2 text-sm text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => { setConfirmDisconnect(false); handleDisconnect(); }}
+                disabled={disconnectMutation.isPending}
+                className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors"
+              >
+                {disconnectMutation.isPending ? 'Disconnecting…' : 'Disconnect'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// ── Sync Records Modal ─────────────────────────────────────
+
+function formatFieldName(col: string): string {
+  return col.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function formatCellValue(val: unknown): string {
+  if (val === null || val === undefined) return '—';
+  if (typeof val === 'boolean') return val ? 'Yes' : 'No';
+  return String(val);
+}
+
+function SyncDataTable({ rows, truncated }: {
+  rows: Record<string, any>[];
+  truncated: boolean;
+}) {
+  if (rows.length === 0) return null;
+  const cols = Object.keys(rows[0]!);
+  return (
+    <div>
+      {truncated && (
+        <p className="text-xs text-amber-600 mb-1">Showing first {rows.length} rows</p>
+      )}
+      <div className="overflow-x-auto rounded-lg border border-gray-200">
+        <table className="min-w-full text-xs">
+          <thead>
+            <tr className="bg-gray-50 border-b border-gray-200">
+              {cols.map((col) => (
+                <th key={col} className="px-3 py-2 text-left font-medium text-gray-500 whitespace-nowrap">
+                  {formatFieldName(col)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {rows.map((row, i) => (
+              <tr key={i} className="hover:bg-gray-50">
+                {Object.values(row).map((val, j) => (
+                  <td key={j} className="px-3 py-2 text-gray-700 whitespace-nowrap">
+                    {formatCellValue(val)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function SyncRecordsModal({
+  syncDate,
+  data,
+  isLoading,
+  onClose,
+}: {
+  syncDate: string;
+  data: import('@/services/sync-service').SyncRecordsResponse | undefined;
+  isLoading: boolean;
+  onClose: () => void;
+}) {
+  const [activeTab, setActiveTab] = useState<'changes' | 'all' | 'timing'>('changes');
+  const [expandedTables, setExpandedTables] = useState<Set<string>>(new Set());
+
+  const totalInserted = data?.tables.reduce((s, t) => s + t.insertedCount, 0) ?? 0;
+  const totalUpdated  = data?.tables.reduce((s, t) => s + t.updatedCount,  0) ?? 0;
+  const totalAll      = data?.tables.reduce((s, t) => s + t.allCount,      0) ?? 0;
+
+  function toggleTable(name: string) {
+    setExpandedTables((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name); else next.add(name);
+      return next;
+    });
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-xl shadow-xl w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200">
+          <div>
+            <h2 className="text-base font-semibold text-gray-900">Sync Detail — Device Table Records</h2>
+            {syncDate && <p className="text-xs text-gray-500 mt-0.5">{syncDate}</p>}
+          </div>
+          <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-700 transition-colors">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="overflow-y-auto flex-1 p-5 space-y-5">
+          {isLoading ? (
+            <div className="flex items-center justify-center py-12 gap-2">
+              <Loader2 className="w-5 h-5 animate-spin text-gray-400" />
+              <span className="text-sm text-gray-500">Loading records...</span>
+            </div>
+          ) : data ? (
+            <>
+              {/* Summary strip */}
+              <div className="flex items-center gap-4 bg-gray-50 rounded-lg px-4 py-3 text-sm flex-wrap">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-green-500" />
+                  <span className="font-medium text-green-700">{totalInserted}</span>
+                  <span className="text-gray-500">new records inserted</span>
+                </div>
+                <div className="w-px h-4 bg-gray-300 hidden sm:block" />
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-blue-500" />
+                  <span className="font-medium text-blue-700">{totalUpdated}</span>
+                  <span className="text-gray-500">existing records refreshed</span>
+                </div>
+              </div>
+
+              {/* Tab bar */}
+              <div className="flex border-b border-gray-200">
+                <button
+                  onClick={() => setActiveTab('changes')}
+                  className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+                    activeTab === 'changes'
+                      ? 'border-indigo-600 text-indigo-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700'
+                  }`}
+                >
+                  DB Changes
+                  <span className="ml-1.5 text-xs bg-gray-100 text-gray-600 rounded-full px-1.5 py-0.5">
+                    {totalInserted + totalUpdated}
+                  </span>
+                </button>
+                <button
+                  onClick={() => setActiveTab('all')}
+                  className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+                    activeTab === 'all'
+                      ? 'border-indigo-600 text-indigo-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700'
+                  }`}
+                >
+                  From Fitbit API
+                  <span className="ml-1.5 text-xs bg-gray-100 text-gray-600 rounded-full px-1.5 py-0.5">
+                    {totalAll}
+                  </span>
+                </button>
+                <button
+                  onClick={() => setActiveTab('timing')}
+                  className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+                    activeTab === 'timing'
+                      ? 'border-purple-600 text-purple-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700'
+                  }`}
+                >
+                  Timing
+                  {data?.timing && (
+                    <span className="ml-1.5 text-xs bg-purple-100 text-purple-700 rounded-full px-1.5 py-0.5">
+                      {data.timing.total_s}s
+                    </span>
+                  )}
+                </button>
+              </div>
+
+              {/* Tab: DB Changes */}
+              {activeTab === 'changes' && (
+                <div className="space-y-4">
+                  {data.tables.map((table) => {
+                    const hasData = table.insertedCount > 0 || table.updatedCount > 0;
+                    return (
+                      <div key={table.tableName} className="border border-gray-200 rounded-xl overflow-hidden">
+                        {/* Table header row */}
+                        <div className="flex items-center justify-between bg-gray-50 px-4 py-3 border-b border-gray-200">
+                          <h3 className="text-sm font-semibold text-gray-800">{table.displayName}</h3>
+                          <div className="flex items-center gap-3 text-xs">
+                            <span className="flex items-center gap-1">
+                              <span className="w-2 h-2 rounded-full bg-green-500" />
+                              <span className="text-green-700 font-medium">{table.insertedCount} inserted</span>
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <span className="w-2 h-2 rounded-full bg-blue-500" />
+                              <span className="text-blue-700 font-medium">{table.updatedCount} refreshed</span>
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="p-4 space-y-4">
+                          {!hasData ? (
+                            <p className="text-xs text-gray-400 italic">
+                              No data changed in this table during this sync.
+                            </p>
+                          ) : (
+                            <>
+                              {/* Inserted rows */}
+                              {table.insertedCount > 0 && (
+                                <div>
+                                  <span className="inline-flex items-center gap-1 mb-2 px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700">
+                                    <CheckCircle2 className="w-3 h-3" />
+                                    {table.insertedCount} new row{table.insertedCount !== 1 ? 's' : ''} — Inserted
+                                  </span>
+                                  <SyncDataTable rows={table.insertedRows} truncated={table.insertedTruncated} />
+                                </div>
+                              )}
+
+                              {/* Updated / refreshed rows */}
+                              {table.updatedCount > 0 && (
+                                <div>
+                                  <div className="flex items-center gap-2 mb-2 flex-wrap">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
+                                      <RefreshCw className="w-3 h-3" />
+                                      {table.updatedCount} row{table.updatedCount !== 1 ? 's' : ''} — Refreshed
+                                    </span>
+                                    <span className="text-xs text-gray-400">
+                                      already existed; values updated from latest device data
+                                    </span>
+                                  </div>
+                                  <SyncDataTable rows={table.updatedRows} truncated={table.updatedTruncated} />
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Tab: Timing */}
+              {activeTab === 'timing' && (
+                <div className="space-y-4">
+                  {data?.timing ? (
+                    <>
+                      <div className="flex items-center gap-4 bg-purple-50 rounded-lg px-4 py-3 text-sm flex-wrap">
+                        <span className="font-medium text-purple-800">
+                          Total: {data.timing.total_s}s
+                        </span>
+                        <span className="text-purple-600">·</span>
+                        <span className="text-purple-700">
+                          {data.timing.dates.length} date{data.timing.dates.length !== 1 ? 's' : ''} processed
+                        </span>
+                        <span className="text-purple-600">·</span>
+                        <span className="text-purple-700 text-xs">
+                          Sleep batched; activity/HR/weight parallel per date
+                        </span>
+                        {data.timing.sleep_batch_ms != null && (
+                          <>
+                            <span className="text-purple-600">·</span>
+                            <span className="text-purple-700 text-xs">
+                              Sleep batch: {data.timing.sleep_batch_ms}ms
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <div className="overflow-x-auto rounded-lg border border-gray-200">
+                        <table className="w-full text-xs">
+                          <thead>
+                            <tr className="bg-gray-50 border-b border-gray-200 text-gray-500 uppercase tracking-wide">
+                              <th className="text-left px-4 py-2">Date</th>
+                              <th className="text-right px-3 py-2">Activity</th>
+                              <th className="text-right px-3 py-2">Sleep</th>
+                              <th className="text-right px-3 py-2">Heart Rate</th>
+                              <th className="text-right px-3 py-2">Weight</th>
+                              <th className="text-right px-4 py-2 font-semibold">Total</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {data.timing.dates.map((d) => (
+                              <tr key={d.date} className="border-b border-gray-100 last:border-0 hover:bg-gray-50">
+                                <td className="px-4 py-2 font-medium text-gray-800">{d.date}</td>
+                                <td className="text-right px-3 py-2 text-gray-600">
+                                  {d.ops.activity != null ? `${d.ops.activity}ms` : '—'}
+                                </td>
+                                <td className="text-right px-3 py-2 text-gray-600">
+                                  {d.ops.sleep != null ? `${d.ops.sleep}ms` : '—'}
+                                </td>
+                                <td className="text-right px-3 py-2 text-gray-600">
+                                  {d.ops.heartrate != null ? `${d.ops.heartrate}ms` : '—'}
+                                </td>
+                                <td className="text-right px-3 py-2 text-gray-600">
+                                  {d.ops.weight != null ? `${d.ops.weight}ms` : '—'}
+                                </td>
+                                <td className="text-right px-4 py-2 font-semibold text-gray-800">
+                                  {d.total_ms}ms
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      {/* API Response Summary — aggregate api_rows across dates */}
+                      {data.timing.dates.some((d) => d.api_rows) && (() => {
+                        const agg: Record<string, number> = {};
+                        data.timing.dates.forEach((d) => {
+                          if (!d.api_rows) return;
+                          Object.entries(d.api_rows).forEach(([tbl, cnt]) => {
+                            agg[tbl] = (agg[tbl] || 0) + cnt;
+                          });
+                        });
+                        // Build lookup of inserted + updated per table from the tables tab
+                        const dbChanges: Record<string, { inserted: number; updated: number }> = {};
+                        (data.tables ?? []).forEach((t) => {
+                          dbChanges[t.tableName] = {
+                            inserted: t.insertedCount,
+                            updated: t.updatedCount,
+                          };
+                        });
+                        const tableLabels: Record<string, string> = {
+                          daily_activity: 'Daily Activity',
+                          sleep_daily: 'Sleep (Daily)',
+                          sleep_minute: 'Sleep (Minute)',
+                          heartrate: 'Heart Rate',
+                          weight_log: 'Weight',
+                        };
+                        const entries = Object.entries(agg);
+                        if (entries.length === 0) return null;
+                        return (
+                          <div className="mt-4">
+                            <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">
+                              API Response Summary
+                            </h4>
+                            <div className="overflow-x-auto rounded-lg border border-gray-200">
+                              <table className="w-full text-xs">
+                                <thead>
+                                  <tr className="bg-blue-50 border-b border-gray-200 text-gray-500 uppercase tracking-wide">
+                                    <th className="text-left px-4 py-2">Table</th>
+                                    <th className="text-right px-3 py-2">API Rows</th>
+                                    <th className="text-right px-3 py-2">Inserted</th>
+                                    <th className="text-right px-3 py-2">Refreshed</th>
+                                    <th className="text-right px-4 py-2">Unchanged</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {entries.map(([tbl, apiCount]) => {
+                                    const ch = dbChanges[tbl] || { inserted: 0, updated: 0 };
+                                    const unchanged = apiCount > 0
+                                      ? apiCount - ch.inserted - ch.updated
+                                      : null;
+                                    return (
+                                      <tr key={tbl} className="border-b border-gray-100 last:border-0 hover:bg-gray-50">
+                                        <td className="px-4 py-2 font-medium text-gray-800">
+                                          {tableLabels[tbl] || tbl}
+                                        </td>
+                                        <td className="text-right px-3 py-2 text-blue-700 font-semibold">
+                                          {apiCount}
+                                        </td>
+                                        <td className="text-right px-3 py-2 text-green-700">
+                                          {ch.inserted}
+                                        </td>
+                                        <td className="text-right px-3 py-2 text-amber-700">
+                                          {ch.updated}
+                                        </td>
+                                        <td className="text-right px-4 py-2 text-gray-500">
+                                          {unchanged != null && unchanged >= 0 ? unchanged : '—'}
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                            <p className="text-xs text-gray-400 mt-1">
+                              API Rows = transformed rows from Fitbit response. Unchanged = API returned data identical to what's already in the DB (dedup skipped update).
+                            </p>
+                          </div>
+                        );
+                      })()}
+
+                      <p className="text-xs text-gray-400 mt-4">
+                        Times shown are wall-clock ms per Fitbit API call (parallel within each date).
+                        Sleep data is fetched in a single batch call when syncing multiple dates.
+                        Fitbit rate limit: 150 calls/hour — far below the threshold for normal syncs.
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-sm text-gray-500 py-6 text-center">
+                      Timing data not available for syncs before this feature was deployed.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Tab: From Fitbit API */}
+              {activeTab === 'all' && (
+                <div className="space-y-3">
+                  <p className="text-xs text-gray-500">
+                    All records currently in the database for the sync date window — regardless of
+                    whether they changed during this sync run.
+                  </p>
+                  {data.tables.map((table) => {
+                    const isExpanded = expandedTables.has(table.tableName);
+                    return (
+                      <div key={table.tableName} className="border border-gray-200 rounded-xl overflow-hidden">
+                        <button
+                          onClick={() => toggleTable(table.tableName)}
+                          className="w-full flex items-center justify-between bg-gray-50 px-4 py-3 hover:bg-gray-100 transition-colors"
+                        >
+                          <h3 className="text-sm font-semibold text-gray-800">{table.displayName}</h3>
+                          <div className="flex items-center gap-3 text-xs">
+                            <span className="text-gray-600 font-medium">{table.allCount} row{table.allCount !== 1 ? 's' : ''}</span>
+                            {table.allTruncated && (
+                              <span className="text-amber-600 font-medium">truncated</span>
+                            )}
+                            <span className="text-gray-400">{isExpanded ? '▲' : '▼'}</span>
+                          </div>
+                        </button>
+
+                        {isExpanded && (
+                          <div className="p-4">
+                            {table.allCount === 0 ? (
+                              <p className="text-xs text-gray-400 italic">
+                                No data in the database for this table in the sync date window.
+                              </p>
+                            ) : (
+                              <SyncDataTable rows={table.allRows} truncated={table.allTruncated} />
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="text-center text-sm text-gray-500 py-8">No records found.</p>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

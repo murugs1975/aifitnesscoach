@@ -30,6 +30,11 @@ async def get_current_user(request: Request) -> UserContext:
     """
     Verify Firebase auth token from the Authorization header.
 
+    Internal service-to-service calls (e.g. from user-service) may pass
+    X-Internal-Service: user-service to skip Firebase verification.  The
+    user_id is taken from the URL path so the normal access check still
+    passes.
+
     In development (Firebase Emulator mode), if token verification fails
     the request is still allowed with a default dev user context.
 
@@ -42,6 +47,11 @@ async def get_current_user(request: Request) -> UserContext:
     Raises:
         HTTPException: If token is missing, malformed, or invalid.
     """
+    # Allow trusted internal service calls to bypass Firebase token verification.
+    if request.headers.get("X-Internal-Service") == "user-service":
+        user_id = request.path_params.get("user_id", "internal")
+        return UserContext(uid=user_id, email=None, role="admin")
+
     auth_header = request.headers.get("Authorization")
 
     if not auth_header:

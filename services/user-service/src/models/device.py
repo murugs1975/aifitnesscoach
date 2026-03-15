@@ -72,7 +72,7 @@ class ManualCredentialsRequest(BaseModel):
 
 class SyncHistoryEntry(BaseModel):
     """A single sync attempt record."""
-    sync_id: int
+    sync_id: str
     platform: str
     status: str
     metrics_synced: int = 0

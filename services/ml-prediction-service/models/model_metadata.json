@@ -1,0 +1,100 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-03-05T02:55:22.196315+00:00",
+  "dataset": {
+    "source": "Fitbit Kaggle dataset (33 users, 31-day window)",
+    "users": 33,
+    "total_rows": 841,
+    "date_range": "2016-04-12 to 2016-05-12"
+  },
+  "models": {
+    "adherence_classifier": {
+      "filename": "adherence_model.joblib",
+      "version": "1.0.0-lgbm",
+      "algorithm": "LightGBMClassifier",
+      "label": "inactive_tomorrow",
+      "cv_roc_auc": 0.738,
+      "cv_f1": 0.6746,
+      "features": [
+        "steps_7d_mean",
+        "steps_7d_std",
+        "steps_3d_mean",
+        "active_min_7d_mean",
+        "active_min_7d_trend",
+        "inactive_days_7d",
+        "inactive_days_14d",
+        "sleep_hours_7d_mean",
+        "sleep_hours_7d_std",
+        "sleep_deficit_days",
+        "sleep_fragmentation_7d",
+        "resting_hr_7d_mean",
+        "resting_hr_trend",
+        "day_of_week",
+        "is_weekend",
+        "days_since_last_active",
+        "consecutive_active_streak",
+        "met_load_7d_mean",
+        "calorie_trend_7d",
+        "sedentary_pct_7d"
+      ],
+      "threshold": 0.4
+    },
+    "fatigue_regressor": {
+      "filename": "fatigue_model.joblib",
+      "version": "1.0.0-lgbm",
+      "algorithm": "LightGBMRegressor",
+      "label": "fatigue_proxy_tomorrow",
+      "cv_rmse": 0.458,
+      "cv_r2": -0.0399,
+      "cv_mae": 0.3989,
+      "features": [
+        "met_load_today",
+        "met_load_3d_sum",
+        "met_load_7d_mean",
+        "high_intensity_days_3d",
+        "high_intensity_streak",
+        "sleep_debt_7d",
+        "sleep_deficit_consecutive",
+        "sleep_efficiency_mean_7d",
+        "sleep_fragmentation_last_night",
+        "resting_hr_today",
+        "resting_hr_baseline_14d",
+        "resting_hr_elevation",
+        "resting_hr_trend_7d",
+        "active_min_today",
+        "active_min_baseline",
+        "performance_today",
+        "steps_today",
+        "sedentary_ratio_today",
+        "day_of_week",
+        "acwr_proxy"
+      ]
+    },
+    "intervention_classifier": {
+      "filename": "intervention_model.joblib",
+      "version": "1.0.0-rf",
+      "algorithm": "CalibratedRandomForestClassifier",
+      "label": "load_adjustment",
+      "classes": [
+        "increase",
+        "maintain",
+        "reduce"
+      ],
+      "cv_macro_f1": 0.8831,
+      "features": [
+        "adherence_prob",
+        "fatigue_pred",
+        "inactive_days_7d",
+        "sleep_debt_7d",
+        "resting_hr_elevation",
+        "high_intensity_days_3d",
+        "acwr_proxy",
+        "sleep_fragmentation_7d",
+        "steps_7d_mean",
+        "active_min_7d_trend",
+        "consecutive_active_streak",
+        "day_of_week"
+      ]
+    }
+  }
+}

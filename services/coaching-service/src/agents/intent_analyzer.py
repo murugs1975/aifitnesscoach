@@ -21,14 +21,16 @@ _CLASSIFICATION_PROMPT = """You are a fitness coaching query classifier. Analyze
 
 1. "context_type": one of "workout", "nutrition", "recovery", "general"
 2. "required_agents": list from ["user_context", "safety_rules", "health_intelligence", "knowledge_evidence"]. Include:
-   - "safety_rules": if query involves exercise recommendations, mentions injuries/conditions, or could be unsafe
+   - "user_context": if query needs user's personal data (profile, health info, workout history, nutrition, dietary preferences)
+   - "safety_rules": if query involves exercise recommendations, nutrition/meal advice, mentions injuries/conditions, dietary needs, allergies, or could be unsafe. ALWAYS include for workout and nutrition queries.
    - "health_intelligence": if query relates to current physical state, fatigue, readiness, progress, or needs ML predictions
    - "knowledge_evidence": if query asks about fitness concepts, exercises, nutrition science, or needs factual information
-   - "user_context": if query needs user's personal data (profile, health info, workout history, nutrition)
+   For plan/program requests, include ALL agents to ensure comprehensive personalization.
 3. "data_focus": list from ["fitness_level", "goals", "medical_conditions", "injuries", "dietary_restrictions", "allergies", "recent_workouts", "recent_nutrition", "recent_sleep", "weight", "health_summary"]
 4. "urgency_level": "safety_critical" if involves injury/medical concern, else "normal"
-5. "query_complexity": "simple" (factual lookup), "moderate" (personalized advice), or "complex" (planning/analysis)
-6. "reasoning": brief explanation of your classification
+5. "query_complexity": "simple" (factual lookup or greeting), "moderate" (personalized advice or analysis), or "complex" (detailed planning/programming)
+6. "generates_plan": true ONLY if the user is explicitly asking to create, design, or build a plan, program, schedule, or routine. False for questions, analysis, status checks, or general advice.
+7. "reasoning": brief explanation of your classification
 
 User question: {query}
 
@@ -57,6 +59,11 @@ _ML_KW = [
     "streak", "adherence",
 ]
 _COMPLEX_KW = ["plan", "program", "schedule", "design", "create"]
+_GREETING_KW = [
+    "hi", "hello", "hey", "good morning", "good evening", "good afternoon",
+    "good night", "thanks", "thank you", "bye", "goodbye", "see you",
+    "what's up", "howdy", "sup",
+]
 
 
 class IntentAnalyzerAgent(BaseAgent):
@@ -184,8 +191,9 @@ class IntentAnalyzerAgent(BaseAgent):
         required_agents = [
             a for a in data.get("required_agents", []) if a in valid_agents
         ]
-        if not required_agents:
-            # Ensure at least user_context and knowledge_evidence
+        # For simple queries the LLM may correctly return [] — allow it
+        complexity = data.get("query_complexity", "moderate")
+        if not required_agents and complexity not in ("simple",):
             required_agents = ["user_context", "knowledge_evidence"]
 
         # Validate data_focus
@@ -211,12 +219,15 @@ class IntentAnalyzerAgent(BaseAgent):
 
         reasoning = data.get("reasoning", "LLM-based classification")
 
+        generates_plan = bool(data.get("generates_plan", False))
+
         return IntentAnalysis(
             context_type=context_type,
             required_agents=required_agents,
             data_focus=data_focus,
             urgency_level=urgency,
             query_complexity=complexity,
+            generates_plan=generates_plan,
             reasoning=reasoning,
         )
 
@@ -230,7 +241,23 @@ class IntentAnalyzerAgent(BaseAgent):
 
         This is the deterministic fallback used when the LLM is unavailable.
         """
-        q = query.lower()
+        q = query.lower().strip()
+
+        # ── Short greetings / simple messages → skip all agents ──
+        is_greeting = (
+            len(q.split()) <= 5
+            and any(k in q for k in _GREETING_KW)
+            and not any(k in q for k in _WORKOUT_KW + _NUTRITION_KW + _RECOVERY_KW + _SAFETY_KW)
+        )
+        if is_greeting:
+            return IntentAnalysis(
+                context_type=ContextType.GENERAL,
+                required_agents=[],
+                data_focus=[],
+                urgency_level="normal",
+                query_complexity="simple",
+                reasoning="Greeting/simple message — no agents needed",
+            )
 
         # ── Determine context type ──
         if any(k in q for k in _WORKOUT_KW):
@@ -245,7 +272,11 @@ class IntentAnalyzerAgent(BaseAgent):
         # ── Determine required agents ──
         required_agents = ["user_context"]  # almost always needed
 
-        if any(k in q for k in _SAFETY_KW) or context_type == ContextType.WORKOUT:
+        # Safety rules needed for workout, nutrition (dietary restrictions/allergies), and safety keywords
+        if any(k in q for k in _SAFETY_KW) or context_type in (
+            ContextType.WORKOUT,
+            ContextType.NUTRITION,
+        ):
             required_agents.append("safety_rules")
 
         if any(k in q for k in _ML_KW) or context_type in (
@@ -254,8 +285,9 @@ class IntentAnalyzerAgent(BaseAgent):
         ):
             required_agents.append("health_intelligence")
 
-        # Knowledge is needed for most queries
-        required_agents.append("knowledge_evidence")
+        # Knowledge is needed for domain-specific queries, not generic GENERAL ones
+        if context_type != ContextType.GENERAL:
+            required_agents.append("knowledge_evidence")
 
         # ── Data focus based on context type ──
         data_focus = ["fitness_level", "goals", "medical_conditions", "injuries"]
@@ -270,13 +302,19 @@ class IntentAnalyzerAgent(BaseAgent):
         else:
             data_focus.extend(["health_summary", "weight"])
 
-        # ── Urgency and complexity ──
+        # ── Urgency, complexity, and plan detection ──
         urgency = (
             "safety_critical" if any(k in q for k in _SAFETY_KW) else "normal"
         )
-        complexity = (
-            "complex" if any(k in q for k in _COMPLEX_KW) else "moderate"
-        )
+        generates_plan = any(k in q for k in _COMPLEX_KW)
+        complexity = "complex" if generates_plan else "moderate"
+
+        # For plan generation, include ALL agents for comprehensive personalization
+        if generates_plan:
+            all_agents = {"user_context", "safety_rules", "health_intelligence", "knowledge_evidence"}
+            for agent in all_agents:
+                if agent not in required_agents:
+                    required_agents.append(agent)
 
         return IntentAnalysis(
             context_type=context_type,
@@ -284,5 +322,6 @@ class IntentAnalyzerAgent(BaseAgent):
             data_focus=data_focus,
             urgency_level=urgency,
             query_complexity=complexity,
+            generates_plan=generates_plan,
             reasoning="Keyword-based classification (LLM unavailable)",
         )

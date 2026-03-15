@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy import select
+from sqlalchemy.orm.attributes import flag_modified
 
 from shared.libraries.db.models.user import User
 from shared.libraries.db.connection import async_session
@@ -75,11 +76,17 @@ class GoalsService:
             now = datetime.now(timezone.utc)
 
             # Merge with existing targets so partial updates work
-            existing = row.fitness_targets or {}
-            update_data = request.model_dump(exclude_none=True)
-            existing.update(update_data)
+            # Use dict() copy so SQLAlchemy detects the JSONB column change
+            existing = dict(row.fitness_targets or {})
+            update_data = request.model_dump(exclude_unset=True)
+            for key, val in update_data.items():
+                if val is None:
+                    existing.pop(key, None)  # Remove cleared values
+                else:
+                    existing[key] = val
 
             row.fitness_targets = existing
+            flag_modified(row, 'fitness_targets')
             row.updated_at = now
 
             await session.commit()

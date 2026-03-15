@@ -4,7 +4,7 @@
 # Deploys the entire platform (except Flutter mobile app) to Google Cloud.
 #
 # Usage (from PowerShell):
-#   cd C:\Users\murughas\Desktop\ai-fitness-coach
+#   cd C:\Users\ms\Desktop\ai-fitness-coach
 #   powershell -ExecutionPolicy Bypass -File deploy-gcp.ps1
 #
 ###############################################################################

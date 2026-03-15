@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { chatService } from '@/services/chat-service';
+import type { ChatStreamActivity } from '@/types/chat';
 
 export function useConversationHistory(userId: string | null) {
   return useQuery({
@@ -131,16 +132,24 @@ export function useStreamMessage() {
   const [isThinking, setIsThinking] = useState(false);
   const [streamedText, setStreamedText] = useState('');
   const [streamResponseId, setStreamResponseId] = useState<string | null>(null);
+  const [streamActivities, setStreamActivities] = useState<ChatStreamActivity[]>([]);
+  const [completedStreamActivities, setCompletedStreamActivities] = useState<ChatStreamActivity[]>([]);
+  const [completedStreamResponseId, setCompletedStreamResponseId] = useState<string | null>(null);
 
   // Use a ref for accumulated text so the onToken callback always sees the latest value
   const streamedTextRef = useRef('');
 
-  const resetStream = useCallback(() => {
+  const resetStream = useCallback((opts?: { clearCompletedActivities?: boolean }) => {
     setIsStreaming(false);
     setIsThinking(false);
     setStreamedText('');
     setStreamResponseId(null);
+    setStreamActivities([]);
     streamedTextRef.current = '';
+    if (opts?.clearCompletedActivities) {
+      setCompletedStreamActivities([]);
+      setCompletedStreamResponseId(null);
+    }
   }, []);
 
   const streamMessage = useCallback(
@@ -159,6 +168,7 @@ export function useStreamMessage() {
       setIsStreaming(true);
       setStreamedText('');
       setStreamResponseId(null);
+      setStreamActivities([]);
       streamedTextRef.current = '';
 
       // Capture stream completion data and return it after the stream closes.
@@ -169,6 +179,18 @@ export function useStreamMessage() {
         onPhasesComplete: (data) => {
           setIsThinking(false);
           setStreamResponseId(data.response_id);
+        },
+        onActivity: (activity) => {
+          setStreamActivities((prev) => {
+            // Update existing activity (start→complete/error) or add new
+            const existing = prev.findIndex((a) => a.name === activity.name && a.status === 'start');
+            if (activity.status !== 'start' && existing >= 0) {
+              const updated = [...prev];
+              updated[existing] = activity;
+              return updated;
+            }
+            return [...prev, activity];
+          });
         },
         onToken: (text) => {
           streamedTextRef.current += text;
@@ -212,6 +234,15 @@ export function useStreamMessage() {
           setIsStreaming(false);
           setIsThinking(false);
 
+          // Snapshot activities for display after stream completes
+          setStreamActivities((current) => {
+            setCompletedStreamActivities(current);
+            return [];
+          });
+          if (responseId) {
+            setCompletedStreamResponseId(responseId);
+          }
+
           // Invalidate React Query caches so the final message loads from the server
           const doneConversationId = response?.conversation_id || conversationId;
           if (doneConversationId) {
@@ -252,5 +283,9 @@ export function useStreamMessage() {
     [queryClient],
   );
 
-  return { streamMessage, isStreaming, isThinking, streamedText, streamResponseId, resetStream };
+  return {
+    streamMessage, isStreaming, isThinking, streamedText, streamResponseId,
+    streamActivities, completedStreamActivities, completedStreamResponseId,
+    resetStream,
+  };
 }

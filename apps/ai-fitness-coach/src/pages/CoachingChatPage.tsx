@@ -149,6 +149,35 @@ function ConversationSidebar({
 
 // ── Recommendation Card ────────────────────────────────────────────────
 
+function detailsToMarkdown(obj: Record<string, unknown>, depth: number = 0): string {
+  const lines: string[] = [];
+  for (const [key, value] of Object.entries(obj)) {
+    const label = key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    if (value === null || value === undefined) continue;
+    if (Array.isArray(value)) {
+      if (value.length === 0) continue;
+      if (value.every((v) => typeof v === 'string' || typeof v === 'number')) {
+        lines.push(`**${label}:** ${value.join(', ')}`);
+      } else {
+        lines.push(`**${label}:**`);
+        value.forEach((item) => {
+          if (typeof item === 'object' && item !== null) {
+            lines.push(`- ${detailsToMarkdown(item as Record<string, unknown>, depth + 1).replace(/\n/g, '\n  ')}`);
+          } else {
+            lines.push(`- ${String(item)}`);
+          }
+        });
+      }
+    } else if (typeof value === 'object') {
+      lines.push(`**${label}:**`);
+      lines.push(detailsToMarkdown(value as Record<string, unknown>, depth + 1));
+    } else {
+      lines.push(`**${label}:** ${String(value)}`);
+    }
+  }
+  return lines.join('\n');
+}
+
 function getRecommendationPlanMarkdown(details: Recommendation['details']): string | null {
   if (!details || typeof details !== 'object') return null;
   const record = details as Record<string, unknown>;
@@ -171,7 +200,7 @@ function getRecommendationPlanMarkdown(details: Recommendation['details']): stri
   }
 
   if (Object.keys(record).length === 0) return null;
-  return `\`\`\`json\n${JSON.stringify(record, null, 2)}\n\`\`\``;
+  return detailsToMarkdown(record);
 }
 
 function stripEmbeddedRecommendations(text: string): string {
@@ -1090,16 +1119,85 @@ function MLTab({ e }: { e: PipelineExplanation }) {
   const ml = e.ml_explanation;
   const wp = ml.workout_prediction;
   const ra = ml.risk_assessment;
+  const diag = ml.diagnostics;
+  const [expandedModels, setExpandedModels] = useState<Set<string>>(new Set());
+  const [allExpanded, setAllExpanded] = useState(false);
+
+  const toggleModel = (name: string) => {
+    setExpandedModels((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+  };
+
+  const toggleAll = () => {
+    if (allExpanded) {
+      setExpandedModels(new Set());
+      setAllExpanded(false);
+    } else {
+      setExpandedModels(new Set(diag?.model_evaluations.map((m) => m.model_name) || []));
+      setAllExpanded(true);
+    }
+  };
+
+  const statusBadge = (status: string) => {
+    const styles: Record<string, string> = {
+      evaluated: 'bg-green-100 text-green-700',
+      fallback: 'bg-amber-100 text-amber-700',
+      skipped: 'bg-gray-100 text-gray-600',
+      error: 'bg-red-100 text-red-700',
+    };
+    return (
+      <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${styles[status] || styles.skipped}`}>
+        {status}
+      </span>
+    );
+  };
+
+  const evaluatedCount = diag?.model_evaluations.filter((m) => m.status === 'evaluated').length || 0;
+  const totalCount = diag?.model_evaluations.length || 0;
 
   return (
     <div className="space-y-4">
-      {/* Summary */}
+      {/* Section A: Service Status Banner */}
+      {diag ? (
+        <div className="bg-gray-50 rounded-lg p-3 text-xs space-y-2">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className={`w-2 h-2 rounded-full ${diag.ml_service_called ? 'bg-green-500' : 'bg-red-500'}`} />
+              <span className="font-medium text-gray-700">
+                {diag.ml_service_called ? 'ML Service Called' : 'ML Service Not Called'}
+              </span>
+            </div>
+            <span className="text-gray-500">{diag.ml_service_response_time_ms.toFixed(0)} ms</span>
+          </div>
+          <div className="flex flex-wrap gap-3 text-gray-500">
+            <span>
+              Notebook Models:{' '}
+              <span className={diag.notebook_models_loaded ? 'text-green-600 font-medium' : 'text-gray-400'}>
+                {diag.notebook_models_loaded ? 'Loaded' : 'Not loaded'}
+              </span>
+            </span>
+            <span>
+              LightGBM:{' '}
+              <span className="font-medium">
+                {[diag.lgbm_models_loaded.adherence, diag.lgbm_models_loaded.fatigue, diag.lgbm_models_loaded.intervention].filter(Boolean).length}/3 loaded
+              </span>
+            </span>
+          </div>
+        </div>
+      ) : (
+        <p className="text-xs text-gray-400 italic">Diagnostics not available (older response)</p>
+      )}
+
+      {/* Section B: Summary + Recommendations */}
       <div>
         <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Insights Summary</h4>
         <p className="text-sm text-gray-700 bg-gray-50 rounded-lg p-3">{ml.insights_summary || 'No insights available'}</p>
       </div>
 
-      {/* Key Recommendations */}
       {ml.key_recommendations.length > 0 && (
         <div>
           <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">ML Recommendations</h4>
@@ -1188,8 +1286,97 @@ function MLTab({ e }: { e: PipelineExplanation }) {
         </div>
       )}
 
-      <div className="flex items-center gap-4 text-xs text-gray-400">
-        <span>Data Quality: {(ml.data_quality_score * 100).toFixed(0)}%</span>
+      {/* Section C: Model Evaluations (collapsible) */}
+      {diag && diag.model_evaluations.length > 0 && (
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+              Model Evaluations ({evaluatedCount}/{totalCount} evaluated)
+            </h4>
+            <button
+              onClick={toggleAll}
+              className="text-[10px] text-primary-600 hover:text-primary-700 font-medium"
+            >
+              {allExpanded ? 'Collapse all' : 'Expand all'}
+            </button>
+          </div>
+          <div className="space-y-1">
+            {diag.model_evaluations.map((model) => {
+              const isOpen = expandedModels.has(model.model_name);
+              return (
+                <div key={model.model_name} className="border border-gray-200 rounded-lg overflow-hidden">
+                  <button
+                    onClick={() => toggleModel(model.model_name)}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-gray-50 transition-colors"
+                  >
+                    <ChevronRight
+                      className={`w-3.5 h-3.5 text-gray-400 flex-shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}`}
+                    />
+                    {statusBadge(model.status)}
+                    <span className="text-xs font-medium text-gray-700 flex-1 truncate">{model.display_name}</span>
+                    <span className="text-[10px] text-gray-400 truncate max-w-[180px]">{model.reason}</span>
+                  </button>
+                  <div
+                    className={`transition-all duration-200 overflow-hidden ${isOpen ? 'max-h-64' : 'max-h-0'}`}
+                  >
+                    <div className="px-3 pb-3 pt-1 border-t border-gray-100 space-y-2 text-xs">
+                      <div>
+                        <span className="text-gray-500 font-medium">Input Data: </span>
+                        <span className="text-gray-600">{model.input_data_available}</span>
+                      </div>
+                      <div>
+                        <span className="text-gray-500 font-medium">Reason: </span>
+                        <span className="text-gray-600">{model.reason}</span>
+                      </div>
+                      {Object.keys(model.output).length > 0 && (
+                        <div>
+                          <span className="text-gray-500 font-medium">Output:</span>
+                          <div className="mt-1 bg-gray-50 rounded p-2 font-mono text-[10px] text-gray-600 space-y-0.5">
+                            {Object.entries(model.output).map(([k, v]) => (
+                              <div key={k}>
+                                <span className="text-gray-400">{k}:</span>{' '}
+                                <span className="text-gray-700">
+                                  {typeof v === 'object' ? JSON.stringify(v) : String(v)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Section D: Data Quality (enhanced) */}
+      <div className="space-y-2">
+        <div className="flex items-center gap-3 text-xs">
+          <span className="text-gray-500 font-medium">Data Quality</span>
+          <div className="flex-1 bg-gray-200 rounded-full h-1.5">
+            <div
+              className="bg-purple-500 h-1.5 rounded-full transition-all"
+              style={{ width: `${ml.data_quality_score * 100}%` }}
+            />
+          </div>
+          <span className="text-gray-600 font-medium">{(ml.data_quality_score * 100).toFixed(0)}%</span>
+        </div>
+        {diag && (
+          <p className="text-[10px] text-gray-400">
+            {evaluatedCount} of {totalCount} models received meaningful data
+          </p>
+        )}
+        {ml.predictions_summary && (
+          <div className="text-[10px] text-gray-500">
+            <span className="font-medium">Status:</span> {ml.predictions_summary.overall_status}
+            {ml.predictions_summary.alerts.length > 0 && (
+              <span> &middot; {ml.predictions_summary.alerts.length} alert(s)</span>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -2046,7 +2233,10 @@ export default function CoachingChatPage() {
     const matchesByContent = normalize(latestAssistant.content) === normalize(streamedText);
 
     if (matchesByResponseId || matchesByContent) {
-      resetStream();
+      // Clear only the streamed text so the server message takes over seamlessly.
+      // Don't call resetStream() here — it would also clear completed activities,
+      // causing a visual flash before the server message renders.
+      resetStream({ clearCompletedActivities: false });
     }
   }, [
     activeConversationId,

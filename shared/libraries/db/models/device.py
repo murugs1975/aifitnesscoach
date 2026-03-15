@@ -169,6 +169,7 @@ class DailyActivity(Base):
     sedentary_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     calories: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP, default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(TIMESTAMP, default=datetime.utcnow)
 
 
 class HourlyActivity(Base):
@@ -223,6 +224,7 @@ class SleepDaily(Base):
     total_minutes_asleep: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total_time_in_bed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP, default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(TIMESTAMP, default=datetime.utcnow)
 
 
 class SleepMinute(Base):
@@ -240,6 +242,7 @@ class SleepMinute(Base):
     recorded_at: Mapped[datetime] = mapped_column(TIMESTAMP, nullable=False)
     sleep_value: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP, default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(TIMESTAMP, default=datetime.utcnow)
 
 
 class Heartrate(Base):
@@ -255,6 +258,7 @@ class Heartrate(Base):
     recorded_at: Mapped[datetime] = mapped_column(TIMESTAMP, nullable=False)
     bpm: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP, default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(TIMESTAMP, default=datetime.utcnow)
 
 
 class WeightLog(Base):
@@ -275,3 +279,4 @@ class WeightLog(Base):
     is_manual_report: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     log_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP, default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(TIMESTAMP, default=datetime.utcnow)

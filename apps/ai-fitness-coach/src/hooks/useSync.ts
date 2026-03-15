@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { syncService } from '@/services/sync-service';
-import type { SyncConfig, ManualCredentials, LinkDeviceRequest } from '@/services/sync-service';
+import type { SyncConfig, LinkDeviceRequest, SyncRecordsResponse } from '@/services/sync-service';
 
 export function useUserSyncDevices(userId: string | undefined) {
   return useQuery({
@@ -8,6 +8,13 @@ export function useUserSyncDevices(userId: string | undefined) {
     queryFn: () => syncService.getUserDevices(userId!),
     enabled: !!userId,
     staleTime: 30 * 1000,
+  });
+}
+
+export function useGetOAuthUrl() {
+  return useMutation({
+    mutationFn: ({ userId, provider }: { userId: string; provider: string }) =>
+      syncService.getOAuthUrl(userId, provider),
   });
 }
 
@@ -51,24 +58,6 @@ export function useUpdateSyncConfig() {
   });
 }
 
-export function useSetManualCredentials() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      userId,
-      deviceId,
-      creds,
-    }: {
-      userId: string;
-      deviceId: string;
-      creds: ManualCredentials;
-    }) => syncService.setManualCredentials(userId, deviceId, creds),
-    onSuccess: (_, { userId }) => {
-      queryClient.invalidateQueries({ queryKey: ['sync-devices', userId] });
-    },
-  });
-}
-
 export function useTriggerSync() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -76,6 +65,7 @@ export function useTriggerSync() {
       syncService.triggerSyncNow(userId, deviceId),
     onSuccess: (_, { userId }) => {
       queryClient.invalidateQueries({ queryKey: ['sync-devices', userId] });
+      queryClient.invalidateQueries({ queryKey: ['sync-history'] });
     },
   });
 }
@@ -86,5 +76,14 @@ export function useSyncHistory(userId: string | undefined, deviceId: string | nu
     queryFn: () => syncService.getSyncHistory(userId!, deviceId!, 20),
     enabled: !!userId && !!deviceId,
     staleTime: 15 * 1000,
+  });
+}
+
+export function useSyncRecords(userId: string | undefined, syncId: string | null) {
+  return useQuery<SyncRecordsResponse>({
+    queryKey: ['sync-records', userId, syncId],
+    queryFn: () => syncService.getSyncRecords(userId!, syncId!),
+    enabled: !!userId && !!syncId,
+    staleTime: 5 * 60 * 1000,
   });
 }

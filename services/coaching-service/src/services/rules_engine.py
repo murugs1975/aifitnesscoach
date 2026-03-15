@@ -346,6 +346,7 @@ class RulesEngine:
         "less_than_or_equal": "lte", "lte": "lte",
         "in": "in", "not_in": "not_in",
         "contains": "contains", "not_contains": "not_contains",
+        "contains_any": "contains_any", "not_contains_any": "not_contains_any",
         "is_not_empty": "exists", "is_empty": "not_exists",
         "exists": "exists", "not_exists": "not_exists",
         "between": "between",
@@ -388,9 +389,14 @@ class RulesEngine:
 
         if cond_type == "user_attribute":
             attr = condition.get("attribute", "")
-            field = self._ATTRIBUTE_TO_FIELD.get(attr, attr)
             raw_op = condition.get("operator", "equals")
             op = self._OPERATOR_MAP.get(raw_op, raw_op)
+            # For list operators, use the raw attribute name so the actual list
+            # is looked up in context (not the boolean has_* flag).
+            if op in ("contains_any", "not_contains_any"):
+                field = attr
+            else:
+                field = self._ATTRIBUTE_TO_FIELD.get(attr, attr)
             return {"field": field, "operator": op, "value": condition.get("value")}
 
         if cond_type in ("threshold", "streak", "aggregate", "daily_metric"):
@@ -468,6 +474,7 @@ class RulesEngine:
         "eq": "=", "ne": "!=", "gt": ">", "gte": ">=",
         "lt": "<", "lte": "<=", "in": "in", "not_in": "not in",
         "contains": "contains", "not_contains": "does not contain",
+        "contains_any": "contains any of", "not_contains_any": "does not contain any of",
         "starts_with": "starts with", "ends_with": "ends with",
         "regex": "matches pattern", "exists": "exists", "not_exists": "does not exist",
         "between": "between",
@@ -553,6 +560,22 @@ class RulesEngine:
             elif op == 'not_exists':
                 result = actual is None
                 return result, f"'{field}' {'is not' if result else 'is'} present ({source})"
+            elif op == 'contains_any':
+                vals = value if isinstance(value, (list, tuple)) else [value]
+                if isinstance(actual, (list, tuple)):
+                    actual_lower = [str(v).lower() for v in actual]
+                    matched = [v for v in vals if str(v).lower() in actual_lower]
+                    result = len(matched) > 0
+                    return result, f"'{field}' {'contains' if result else 'does not contain'} any of {vals} (has: {list(actual)})"
+                return False, f"'{field}' is not a list (got {type(actual).__name__})"
+            elif op == 'not_contains_any':
+                vals = value if isinstance(value, (list, tuple)) else [value]
+                if isinstance(actual, (list, tuple)):
+                    actual_lower = [str(v).lower() for v in actual]
+                    matched = [v for v in vals if str(v).lower() in actual_lower]
+                    result = len(matched) == 0
+                    return result, f"'{field}' {'does not contain' if result else 'contains'} any of {vals}"
+                return True, f"'{field}' is not a list, so contains_any is vacuously false"
             elif op == 'between':
                 if isinstance(value, (list, tuple)) and len(value) == 2:
                     result = float(value[0]) <= float(actual) <= float(value[1])

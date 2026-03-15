@@ -4,6 +4,8 @@ const navLinks = [
   { label: 'Features', href: '#features' },
   { label: 'Pricing', href: '#pricing' },
   { label: 'FAQ', href: '#faq' },
+  { label: 'Terms of Use', href: '#terms' },
+  { label: 'Privacy Policy', href: '#privacy' },
 ];
 
 export default function LandingHeader() {

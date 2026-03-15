@@ -131,6 +131,7 @@ export const chatService = {
     callbacks: {
       onPhasesComplete?: (data: { response_id: string; phases_time_ms: number }) => void;
       onToken?: (text: string) => void;
+      onActivity?: (activity: any) => void;
       onDone?: (response: any) => void;
       onError?: (error: Error) => void;
     } = {},
@@ -215,6 +216,9 @@ export const chatService = {
                 response_id: event.response_id,
                 phases_time_ms: event.phases_time_ms,
               });
+              break;
+            case 'activity':
+              callbacks.onActivity?.(event);
               break;
             case 'token':
               callbacks.onToken?.(event.text);

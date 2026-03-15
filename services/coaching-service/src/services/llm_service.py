@@ -112,6 +112,8 @@ class BaseLLMService(abc.ABC):
         user_profile: Dict[str, Any],
         context_type: ContextType = ContextType.GENERAL,
         max_length: Optional[int] = None,
+        query_complexity: str = "moderate",
+        generates_plan: bool = False,
     ) -> str:
         """
         Generate an AI coaching response.
@@ -143,6 +145,8 @@ class BaseLLMService(abc.ABC):
                 rag_context=rag_context,
                 user_profile=user_profile,
                 context_type=context_type,
+                query_complexity=query_complexity,
+                generates_plan=generates_plan,
             )
 
             # Generate response
@@ -183,6 +187,8 @@ class BaseLLMService(abc.ABC):
         user_profile: Dict[str, Any],
         context_type: ContextType = ContextType.GENERAL,
         max_length: Optional[int] = None,
+        query_complexity: str = "moderate",
+        generates_plan: bool = False,
     ) -> AsyncIterator[str]:
         """
         Generate an AI coaching response as a stream of text chunks.
@@ -217,6 +223,8 @@ class BaseLLMService(abc.ABC):
                 rag_context=rag_context,
                 user_profile=user_profile,
                 context_type=context_type,
+                query_complexity=query_complexity,
+                generates_plan=generates_plan,
             )
 
             # Stream response
@@ -259,6 +267,8 @@ class BaseLLMService(abc.ABC):
         rag_context: RAGContext,
         user_profile: Dict[str, Any],
         context_type: ContextType,
+        query_complexity: str = "moderate",
+        generates_plan: bool = False,
     ) -> str:
         """
         Build a structured prompt for the LLM.
@@ -289,6 +299,39 @@ class BaseLLMService(abc.ABC):
         # Knowledge context section
         knowledge_section = self._format_knowledge_context(rag_context)
 
+        # Complexity-aware instruction
+        if query_complexity == "simple":
+            complexity_instruction = (
+                "IMPORTANT: This is a simple query (greeting, thanks, or brief question). "
+                "Keep your response brief and concise — 1 to 3 sentences maximum. "
+                "Do NOT provide plans, recommendations, or lengthy advice.\n"
+            )
+        elif query_complexity == "complex":
+            complexity_instruction = (
+                "The user is asking for a plan or program. Provide a clear, well-structured plan "
+                "but keep it moderate in length — focus on the key elements without excessive detail. "
+                "Use bullet points and short descriptions rather than long paragraphs.\n"
+            )
+        else:
+            complexity_instruction = (
+                "Keep your response concise and to the point. Answer the question directly "
+                "without unnecessary elaboration. Do NOT generate plans or programs unless "
+                "the user explicitly asks for one.\n"
+            )
+
+        # Recommendation instruction — only when user explicitly asks for a plan
+        if generates_plan:
+            recommendation_instruction = (
+                "7. Output your plan/program as a JSON array between <recommendations> tags at the very end of your response.\n"
+                "   For each recommendation, include a \"plan_markdown\" key inside \"details\" with a human-readable markdown summary of the plan:\n"
+                "   <recommendations>\n"
+                "   [{{\"type\":\"workout\",\"title\":\"...\",\"description\":\"...\",\"details\":{{\"plan_markdown\":\"## Week 1\\n- Day 1: ...\"}}}},\n"
+                "    {{\"type\":\"nutrition\",\"title\":\"...\",\"description\":\"...\",\"details\":{{\"plan_markdown\":\"**Protein sources:** ...\\n- Lentils\\n- Beans\"}}}}]\n"
+                "   </recommendations>\n"
+            )
+        else:
+            recommendation_instruction = ""
+
         # Build the full prompt
         prompt = f"""{system_instruction}
 
@@ -308,6 +351,7 @@ class BaseLLMService(abc.ABC):
 {query}
 
 ## Instructions
+{complexity_instruction}
 Please provide a helpful, personalized response to the user's question. Make sure to:
 1. Consider any health constraints or safety warnings mentioned above
 2. Use the personalized insights to tailor your advice
@@ -315,13 +359,7 @@ Please provide a helpful, personalized response to the user's question. Make sur
 4. Be encouraging but realistic
 5. If there are critical safety concerns, address them first
 6. Keep the response focused and actionable
-7. If your response includes specific nutrition or workout recommendations, also output them as a JSON array between <recommendations> tags at the very end of your response:
-   <recommendations>
-   [{{"type":"workout","title":"...","description":"...","details":{{}}}},
-    {{"type":"nutrition","title":"...","description":"...","details":{{}}}}]
-   </recommendations>
-   Only include this block when you are making concrete, actionable recommendations.
-
+{recommendation_instruction}
 Response:"""
 
         return prompt
@@ -392,6 +430,18 @@ You are helping with general fitness questions. Provide well-rounded advice cove
         # ── Allergies ──
         if user_profile.get("allergies"):
             parts.append(f"Allergies: {', '.join(user_profile['allergies'])}")
+
+        # ── Dietary restrictions (vegan, vegetarian, gluten-free, etc.) ──
+        if user_profile.get("dietary_restrictions"):
+            parts.append(f"Dietary Restrictions: {', '.join(user_profile['dietary_restrictions'])}")
+
+        # ── Medical conditions ──
+        if user_profile.get("medical_conditions"):
+            parts.append(f"Medical Conditions: {', '.join(user_profile['medical_conditions'])}")
+
+        # ── Injuries ──
+        if user_profile.get("injuries"):
+            parts.append(f"Injuries: {', '.join(user_profile['injuries'])}")
 
         # ── Detailed goals with progress ──
         detailed_goals = user_profile.get("detailed_goals")
@@ -584,6 +634,16 @@ You are helping with general fitness questions. Provide well-rounded advice cove
             parts.append(
                 f"- Weight Trend: {weight_str}, "
                 f"{wt.rate_class} ({wt.rate_per_week_kg:+.2f} kg/week)"
+            )
+
+        if predictions.intervention:
+            iv = predictions.intervention
+            parts.append(
+                f"- Load Intervention: {iv.recommendation} "
+                f"(confidence: {iv.confidence:.0%}, "
+                f"increase={iv.probabilities.get('increase', 0):.0%}, "
+                f"maintain={iv.probabilities.get('maintain', 0):.0%}, "
+                f"reduce={iv.probabilities.get('reduce', 0):.0%})"
             )
 
         # Legacy workout prediction
@@ -825,11 +885,19 @@ class GeminiLLMService(BaseLLMService):
             self._initialized = False
 
     async def _call_llm(self, prompt: str, max_length: Optional[int] = None) -> str:
+        if self._client is None:
+            raise LLMServiceError("Gemini client not initialized — check GEMINI_API_KEY")
         try:
-            response = self._client.models.generate_content(
-                model=self._current_model or settings.GEMINI_MODEL,
-                contents=prompt,
-            )
+            kwargs: Dict[str, Any] = {
+                "model": self._current_model or settings.GEMINI_MODEL,
+                "contents": prompt,
+            }
+            if max_length:
+                from google.genai import types as genai_types
+                kwargs["config"] = genai_types.GenerateContentConfig(
+                    max_output_tokens=max_length,
+                )
+            response = self._client.models.generate_content(**kwargs)
             return response.text
 
         except Exception as e:
@@ -839,13 +907,31 @@ class GeminiLLMService(BaseLLMService):
     async def _call_llm_stream(
         self, prompt: str, max_length: Optional[int] = None
     ) -> AsyncIterator[str]:
+        if self._client is None:
+            raise LLMServiceError("Gemini client not initialized — check GEMINI_API_KEY")
         try:
-            stream = self._client.models.generate_content_stream(
-                model=self._current_model or settings.GEMINI_MODEL,
-                contents=prompt,
-            )
+            kwargs: Dict[str, Any] = {
+                "model": self._current_model or settings.GEMINI_MODEL,
+                "contents": prompt,
+            }
+            if max_length:
+                from google.genai import types as genai_types
+                kwargs["config"] = genai_types.GenerateContentConfig(
+                    max_output_tokens=max_length,
+                )
+            stream = self._client.models.generate_content_stream(**kwargs)
 
-            for chunk in stream:
+            # Gemini SDK returns a synchronous iterator. Wrap iteration in
+            # an executor so we don't block the async event loop and tokens
+            # actually stream to the client incrementally.
+            import asyncio
+
+            loop = asyncio.get_event_loop()
+            stream_iter = iter(stream)
+            while True:
+                chunk = await loop.run_in_executor(None, next, stream_iter, None)
+                if chunk is None:
+                    break
                 if chunk.text:
                     yield chunk.text
 

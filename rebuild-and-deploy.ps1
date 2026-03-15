@@ -2,7 +2,7 @@
 # Rebuild Docker images and redeploy to Cloud Run
 ###############################################################################
 # Run from PowerShell:
-#   cd C:\Users\murughas\Desktop\ai-fitness-coach
+#   cd C:\Users\ms\Desktop\ai-fitness-coach
 #   powershell -ExecutionPolicy Bypass -File rebuild-and-deploy.ps1
 ###############################################################################
 

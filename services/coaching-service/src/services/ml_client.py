@@ -24,7 +24,10 @@ from src.models.ai_models import (
     FatiguePrediction,
     GoalProgressPrediction,
     InjuryRiskPrediction,
+    InterventionPrediction,
     MLPredictions,
+    MLServiceDiagnostics,
+    ModelEvaluation,
     PredictionsSummary,
     ReadinessPrediction,
     RecoveryPrediction,
@@ -205,9 +208,11 @@ class MLClient:
             calorie_balance=calories,
             workout_adherence=adherence,
             weight_trend=weight,
+            intervention=self._parse_intervention(preds.get("intervention")),
             predictions_summary=PredictionsSummary(**summary) if summary else None,
             confidence_score=confidence,
             prediction_time_ms=prediction_time_ms,
+            diagnostics=self._build_diagnostics(preds, prediction_time_ms, ml_service_called=True),
         )
 
     @staticmethod
@@ -232,6 +237,155 @@ class MLClient:
         populated = sum(checks)
         # Base 0.3 (service responded) + up to 0.7 based on data richness
         return round(0.3 + 0.7 * (populated / len(checks)), 2)
+
+    @staticmethod
+    def _build_diagnostics(
+        preds: dict, prediction_time_ms: float, ml_service_called: bool = True,
+    ) -> MLServiceDiagnostics:
+        """Build per-model evaluation diagnostics from raw ML service response."""
+
+        # Model evaluation configs: (model_name, display_name, data_check, fallback_reason, evaluated_reason)
+        MODEL_CONFIGS = [
+            (
+                "fatigue", "Fatigue Prediction",
+                lambda p: (p.get("fatigue", {}).get("fatigue_score") or 0) != 0,
+                "No workout data to calculate training load",
+                "TRIMP-based fatigue calculated from activity data",
+            ),
+            (
+                "injury_risk", "Injury Risk Assessment",
+                lambda p: (p.get("injury_risk", {}).get("risk_score") or 0.0) != 0.0,
+                "No workout history for ACWR calculation",
+                "Acute:chronic workload ratio assessed from workout history",
+            ),
+            (
+                "readiness", "Readiness Score",
+                lambda p: (p.get("readiness", {}).get("readiness_score") or 50) != 50,
+                "Insufficient data — using baseline readiness of 50",
+                "Readiness computed from HRV, sleep, recovery, and training load",
+            ),
+            (
+                "recovery", "Recovery Estimation",
+                lambda p: (p.get("recovery", {}).get("estimated_recovery_hours") or 24) != 24,
+                "No recent workout data — using 24h default",
+                "Recovery time estimated from recent workout intensity and sleep",
+            ),
+            (
+                "anomalies", "Anomaly Detection",
+                lambda p: p.get("anomalies", {}).get("anomalies_detected", False),
+                "No anomalies detected in available metrics",
+                "Anomalous patterns detected in health metrics",
+            ),
+            (
+                "sleep_quality", "Sleep Quality",
+                lambda p: (p.get("sleep_quality", {}).get("score") or 50) != 50,
+                "No sleep data available — using default score",
+                "Sleep quality scored from duration, efficiency, and consistency",
+            ),
+            (
+                "goal_progress", "Goal Progress",
+                lambda p: (p.get("goal_progress", {}).get("forecasts_count") or 0) > 0,
+                "No active goals configured",
+                "Progress forecasted for active fitness goals",
+            ),
+            (
+                "calorie_balance", "Calorie Balance",
+                lambda p: (p.get("calorie_balance", {}).get("avg_daily_intake") or 0) > 0,
+                "No nutrition data logged",
+                "Calorie balance analyzed from activity burn and nutrition intake",
+            ),
+            (
+                "workout_adherence", "Workout Adherence",
+                lambda p: (p.get("workout_adherence", {}).get("adherence_score") or 0) != 0,
+                "No workout sessions in last 30 days",
+                "Adherence scored from workout completion rate and streak",
+            ),
+            (
+                "weight_trend", "Weight Trend",
+                lambda p: p.get("weight_trend", {}).get("current_weight_kg") is not None,
+                "No weight measurements recorded",
+                "Weight trend calculated from logged measurements",
+            ),
+        ]
+
+        evaluations = []
+        for model_name, display_name, check_fn, fallback_reason, evaluated_reason in MODEL_CONFIGS:
+            pred_data = preds.get(model_name, {})
+
+            if not ml_service_called:
+                status = "skipped"
+                reason = "ML service unavailable — using empty defaults"
+            elif check_fn(preds):
+                status = "evaluated"
+                reason = evaluated_reason
+            else:
+                status = "fallback"
+                reason = fallback_reason
+
+            evaluations.append(ModelEvaluation(
+                model_name=model_name,
+                display_name=display_name,
+                status=status,
+                input_data_available=f"Data present" if status == "evaluated" else "Insufficient or no data",
+                output=dict(pred_data) if pred_data else {},
+                reason=reason,
+            ))
+
+        # Optional models: notebook_models
+        notebook_data = preds.get("notebook_models")
+        if notebook_data:
+            evaluations.append(ModelEvaluation(
+                model_name="notebook_models",
+                display_name="Notebook Models (5-head)",
+                status="evaluated",
+                input_data_available="Activity and sleep data present",
+                output=dict(notebook_data),
+                reason="Strain, recovery, readiness, and fatigue risk from notebook-trained models",
+            ))
+        elif ml_service_called:
+            evaluations.append(ModelEvaluation(
+                model_name="notebook_models",
+                display_name="Notebook Models (5-head)",
+                status="fallback",
+                input_data_available="Insufficient or no data",
+                output={},
+                reason="Notebook model artifacts not loaded or insufficient input features",
+            ))
+
+        # Optional models: intervention (LightGBM pipeline)
+        intervention_data = preds.get("intervention")
+        if intervention_data:
+            evaluations.append(ModelEvaluation(
+                model_name="intervention",
+                display_name="Load Intervention (LightGBM)",
+                status="evaluated",
+                input_data_available="Adherence and fatigue features available",
+                output=dict(intervention_data),
+                reason=f"Recommendation: {intervention_data.get('recommendation', 'N/A')} "
+                       f"(confidence: {intervention_data.get('confidence', 0):.0%})",
+            ))
+        elif ml_service_called:
+            evaluations.append(ModelEvaluation(
+                model_name="intervention",
+                display_name="Load Intervention (LightGBM)",
+                status="fallback",
+                input_data_available="Requires >= 3 days of activity data",
+                output={},
+                reason="LightGBM models require at least 3 days of activity data to extract features",
+            ))
+
+        lgbm_data = preds.get("lgbm_models", {})
+        return MLServiceDiagnostics(
+            ml_service_called=ml_service_called,
+            ml_service_response_time_ms=round(prediction_time_ms, 1),
+            notebook_models_loaded=notebook_data is not None,
+            lgbm_models_loaded={
+                "adherence": lgbm_data.get("adherence_inactivity_prob") is not None,
+                "fatigue": lgbm_data.get("fatigue_score") is not None,
+                "intervention": intervention_data is not None,
+            },
+            model_evaluations=evaluations,
+        )
 
     @staticmethod
     def _parse_fatigue(d: dict) -> FatiguePrediction:
@@ -312,6 +466,16 @@ class MLClient:
             rate_class=d.get("rate_class") or "stable",
         )
 
+    @staticmethod
+    def _parse_intervention(d: Optional[dict]) -> Optional[InterventionPrediction]:
+        if not d:
+            return None
+        return InterventionPrediction(
+            recommendation=d.get("recommendation", "maintain"),
+            confidence=d.get("confidence", 0.0),
+            probabilities=d.get("probabilities", {}),
+        )
+
     # ------------------------------------------------------------------
     # Fallbacks
     # ------------------------------------------------------------------
@@ -343,6 +507,7 @@ class MLClient:
             weight_trend=WeightTrendPrediction(),
             confidence_score=0.0,
             prediction_time_ms=elapsed_time * 1000,
+            diagnostics=self._build_diagnostics({}, elapsed_time * 1000, ml_service_called=False),
         )
 
 

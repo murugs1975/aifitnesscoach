@@ -19,7 +19,7 @@ Algorithms implemented:
 
 import logging
 import math
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, timedelta, timezone
 from typing import List, Optional
 
 from config.settings import MODEL_CONFIGS, THRESHOLDS, get_settings
@@ -54,6 +54,7 @@ from src.models.predictions import (
     WorkoutAdherenceResponse,
     WorkoutAdherenceResult,
 )
+from src.services.ml_model_loader import MLModelLoader
 from src.services.notebook_model_service import (
     NotebookModelPredictions,
     NotebookModelService,
@@ -80,6 +81,7 @@ class PredictionEngine:
             inference_mode=self.ml_inference_mode,
             artifact_path=settings.ml_artifact_path,
         )
+        self.ml_model_loader = MLModelLoader(model_path=settings.model_path)
 
     # =========================================================================
     # Internal helpers
@@ -113,7 +115,7 @@ class PredictionEngine:
         Returns a list of 7 floats (one per day, most-recent last).
         Days without workouts get 0.
         """
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         daily = [0.0] * 7
         for w in workouts:
             days_ago = (now - w.timestamp).days
@@ -282,6 +284,14 @@ class PredictionEngine:
                     )
                 )
 
+        # --- LightGBM fatigue blend (15% weight — low R²) ---
+        lgbm_fatigue = self.ml_model_loader.predict_fatigue(snapshot)
+        if lgbm_fatigue is not None:
+            lgbm_fatigue_score = int(self._clamp(lgbm_fatigue * 100, 0, 100))
+            fatigue_score = int(self._clamp(
+                0.85 * fatigue_score + 0.15 * lgbm_fatigue_score, 0, 100
+            ))
+
         # --- Trend ---
         trend = self._determine_fatigue_trend(snapshot)
 
@@ -334,7 +344,7 @@ class PredictionEngine:
             user_id=snapshot.user_id,
             prediction=prediction,
             model_version=model_version,
-            timestamp=datetime.utcnow(),
+            timestamp=datetime.now(timezone.utc),
         )
 
     def _determine_fatigue_trend(
@@ -530,7 +540,7 @@ class PredictionEngine:
             user_id=snapshot.user_id,
             assessment=assessment,
             model_version=model_version,
-            timestamp=datetime.utcnow(),
+            timestamp=datetime.now(timezone.utc),
         )
 
     @staticmethod
@@ -621,7 +631,7 @@ class PredictionEngine:
         if snapshot.workouts_7d:
             last_workout = max(snapshot.workouts_7d, key=lambda w: w.timestamp)
             hours_since = (
-                datetime.utcnow() - last_workout.timestamp
+                datetime.now(timezone.utc) - last_workout.timestamp
             ).total_seconds() / 3600.0
             # Expected recovery based on workout type
             expected_recovery = {
@@ -731,7 +741,7 @@ class PredictionEngine:
             user_id=snapshot.user_id,
             readiness=readiness,
             model_version=model_version,
-            timestamp=datetime.utcnow(),
+            timestamp=datetime.now(timezone.utc),
         )
 
     def _calculate_baseline_score(
@@ -985,7 +995,7 @@ class PredictionEngine:
         ci_high = estimated_hours + ci_margin
 
         # Ready for training timestamp
-        ready_at = datetime.utcnow() + timedelta(hours=estimated_hours)
+        ready_at = datetime.now(timezone.utc) + timedelta(hours=estimated_hours)
 
         # Muscle group recovery
         muscle_groups = None
@@ -1007,7 +1017,7 @@ class PredictionEngine:
             workout_id=workout_id,
             recovery=recovery,
             model_version=model_version,
-            timestamp=datetime.utcnow(),
+            timestamp=datetime.now(timezone.utc),
         )
 
     @staticmethod
@@ -1237,7 +1247,7 @@ class PredictionEngine:
             user_id=snapshot.user_id,
             detection=detection,
             model_version=MODEL_CONFIGS["anomaly_detector"]["version"],
-            timestamp=datetime.utcnow(),
+            timestamp=datetime.now(timezone.utc),
         )
 
     def _detect_metric_anomalies(
@@ -1669,6 +1679,13 @@ class PredictionEngine:
         # Score: weighted combo of completion rate and streak
         score = int(self._clamp(completion_rate * 70 + min(current_streak, 7) / 7 * 30, 0, 100))
 
+        # --- LightGBM adherence blend (30% weight — ROC-AUC 0.738) ---
+        lgbm_adherence = self.ml_model_loader.predict_adherence(snapshot)
+        if lgbm_adherence is not None:
+            # adherence_prob is P(inactive_tomorrow); invert for adherence signal
+            ml_adherence_signal = int(self._clamp((1.0 - lgbm_adherence) * 100, 0, 100))
+            score = int(self._clamp(0.70 * score + 0.30 * ml_adherence_signal, 0, 100))
+
         if score >= 80:
             rec = "Excellent workout adherence — you're consistent!"
         elif score >= 60:
@@ -1894,6 +1911,24 @@ class PredictionEngine:
                 "used_fallback_readiness": model_pred.used_fallback_readiness,
             }
 
+        # LightGBM intervention model (depends on adherence + fatigue outputs)
+        lgbm_adherence_prob = self.ml_model_loader.predict_adherence(snapshot)
+        lgbm_fatigue_val = self.ml_model_loader.predict_fatigue(snapshot)
+        if lgbm_adherence_prob is not None and lgbm_fatigue_val is not None:
+            intervention = self.ml_model_loader.predict_intervention(
+                snapshot, adherence_prob=lgbm_adherence_prob, fatigue_score=lgbm_fatigue_val
+            )
+            if intervention:
+                predictions["intervention"] = {
+                    "recommendation": intervention["recommendation"],
+                    "confidence": round(intervention["confidence"], 3),
+                    "probabilities": intervention["probabilities"],
+                }
+                predictions["lgbm_models"] = {
+                    "adherence_inactivity_prob": round(lgbm_adherence_prob, 3),
+                    "fatigue_score": round(lgbm_fatigue_val, 3),
+                }
+
         # Generate summary
         alerts: list[str] = []
         if injury_data.risk_level in ("medium", "high"):
@@ -1911,6 +1946,11 @@ class PredictionEngine:
             alerts.append("Poor sleep quality detected")
         if adherence_data.adherence_score < 30:
             alerts.append("Low workout adherence - review your plan")
+        if predictions.get("intervention", {}).get("recommendation") == "reduce":
+            alerts.append(
+                f"ML model recommends reducing training load "
+                f"(confidence: {predictions['intervention']['confidence']:.0%})"
+            )
 
         overall_status = readiness_data.category
         primary_rec = readiness_data.recommendation

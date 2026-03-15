@@ -26,6 +26,8 @@ const HealthDataPage = lazy(() => import('./pages/HealthDataPage'));
 const CoachingChatPage = lazy(() => import('./pages/CoachingChatPage'));
 const MyPlansPage = lazy(() => import('./pages/MyPlansPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
+const TermsPage = lazy(() => import('./pages/TermsPage'));
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
 
 // Components
 import { AuthProvider, useAuth } from './components/AuthProvider';
@@ -84,6 +86,8 @@ function App() {
             <Routes>
               {/* Public routes */}
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/terms" element={<TermsPage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
 
               {/* Protected routes */}
               <Route

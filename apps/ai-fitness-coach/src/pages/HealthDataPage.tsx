@@ -33,6 +33,7 @@ import {
   useHeartrateDailyAvg,
   useUserDataSummary,
 } from '@/hooks/useHealthData';
+import { useUserSyncDevices } from '@/hooks/useSync';
 type Period = '7d' | '30d' | '90d';
 
 const PERIODS: { id: Period; label: string; days: number }[] = [
@@ -98,9 +99,14 @@ function chartDateLabel(dateStr: string) {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-/** Slice to the most recent N items from an already date-descending array, then reverse to ascending. */
-function sliceAndSort<T>(items: T[], n: number): T[] {
-  return items.slice(0, n).reverse();
+/** Keep only items whose date falls within the last `days` calendar days, return ascending. */
+function filterByPeriod<T>(items: T[], getDate: (item: T) => string, days: number): T[] {
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - days);
+  // items arrive date-descending from server; filter then reverse to ascending for charts
+  return items
+    .filter(item => new Date(getDate(item).substring(0, 10) + 'T00:00:00') >= cutoff)
+    .reverse();
 }
 
 // ── User Selector ───────────────────────────────────────────────────────
@@ -157,29 +163,46 @@ export default function HealthDataPage() {
   const { data: weightData, isLoading: weightLoading } = useWeightLog(selectedUserId, { limit: 100 });
   const { data: hrDailyData, isLoading: hrLoading } = useHeartrateDailyAvg(selectedUserId);
   const { data: dataSummary } = useUserDataSummary(selectedUserId);
+  const { data: devices } = useUserSyncDevices(selectedUserId ?? undefined);
 
   const isLoading = activityLoading || sleepLoading || weightLoading || hrLoading;
   const hasData = !!(activityData?.items?.length || sleepData?.items?.length || weightData?.items?.length || hrDailyData?.length);
 
-  // ── Slice data for selected period (items come date-descending) ─────
+  // ── Last sync timestamp from connected device ────────────────────
+  const lastSyncAt = useMemo(
+    () =>
+      devices
+        ?.filter((d) => d.lastSyncAt)
+        .map((d) => d.lastSyncAt!)
+        .sort()
+        .reverse()[0] ?? null,
+    [devices],
+  );
 
+  // ── Most recent record per metric (cards show latest, not period avg) ─
+  const latestActivity = activityData?.items[0] ?? null;
+  const latestSleep    = sleepData?.items[0] ?? null;
+  const latestHr       = hrDailyData?.[0] ?? null;
+  const latestWeight   = weightData?.items[0] ?? null;
+
+  // ── Filter data for selected period (calendar-date-based, not count-based) ─
   const activities = useMemo(
-    () => sliceAndSort(activityData?.items ?? [], periodDays),
+    () => filterByPeriod(activityData?.items ?? [], (a) => a.activityDate, periodDays),
     [activityData, periodDays],
   );
 
   const sleeps = useMemo(
-    () => sliceAndSort(sleepData?.items ?? [], periodDays),
+    () => filterByPeriod(sleepData?.items ?? [], (s) => s.sleepDay, periodDays),
     [sleepData, periodDays],
   );
 
   const weights = useMemo(
-    () => sliceAndSort(weightData?.items ?? [], periodDays),
+    () => filterByPeriod(weightData?.items ?? [], (w) => w.recordedAt, periodDays),
     [weightData, periodDays],
   );
 
   const hrDaily = useMemo(
-    () => (hrDailyData ? [...hrDailyData].slice(0, periodDays).reverse() : []),
+    () => filterByPeriod(hrDailyData ?? [], (h) => h.day, periodDays),
     [hrDailyData, periodDays],
   );
 
@@ -188,55 +211,48 @@ export default function HealthDataPage() {
   const cards = useMemo(() => {
     if (!hasData) return [];
 
-    const avgSteps = activities.length
-      ? Math.round(activities.reduce((s, a) => s + a.totalSteps, 0) / activities.length)
-      : 0;
-    const avgCalories = activities.length
-      ? Math.round(activities.reduce((s, a) => s + a.calories, 0) / activities.length)
-      : 0;
-    const avgSleepMins = sleeps.length
-      ? Math.round(sleeps.reduce((s, a) => s + a.totalMinutesAsleep, 0) / sleeps.length)
-      : 0;
-    const avgBpm = hrDaily.length
-      ? Math.round(hrDaily.reduce((s, a) => s + a.avgBpm, 0) / hrDaily.length)
-      : 0;
-    const latestWeight = weights.length ? weights[weights.length - 1] : null;
+    // Cards show the most recent day's value, not a period average
+    const latestSteps    = latestActivity?.totalSteps ?? 0;
+    const latestCals     = latestActivity?.calories ?? 0;
+    const latestSleepMin = latestSleep?.totalMinutesAsleep ?? 0;
+    const latestBpm      = latestHr?.avgBpm ?? 0;
 
-    const stepsTrend = computeTrend(activities.map((a) => a.totalSteps));
-    const calTrend = computeTrend(activities.map((a) => a.calories));
-    const sleepTrend = computeTrend(sleeps.map((a) => a.totalMinutesAsleep));
-    const hrTrend = computeTrend(hrDaily.map((a) => a.avgBpm));
-    const weightTrend = computeTrend(weights.map((a) => a.weightKg));
+    // Trend arrow still reflects direction of change over the selected period
+    const stepsTrend  = computeTrend(activities.map((a) => a.totalSteps));
+    const calTrend    = computeTrend(activities.map((a) => a.calories));
+    const sleepTrend  = computeTrend(sleeps.map((s) => s.totalMinutesAsleep));
+    const hrTrend     = computeTrend(hrDaily.map((h) => h.avgBpm));
+    const weightTrend = computeTrend(weights.map((w) => w.weightKg));
 
     return [
       {
         label: 'Steps',
-        value: formatNumber(avgSteps),
-        sub: 'avg/day',
+        value: latestSteps ? formatNumber(latestSteps) : '--',
+        sub: 'today',
         icon: Footprints,
         color: 'text-blue-600 bg-blue-50',
         trend: stepsTrend,
       },
       {
         label: 'Calories',
-        value: `${formatNumber(avgCalories)}`,
-        sub: 'avg kcal/day',
+        value: latestCals ? formatNumber(latestCals) : '--',
+        sub: 'kcal today',
         icon: Flame,
         color: 'text-orange-600 bg-orange-50',
         trend: calTrend,
       },
       {
         label: 'Sleep',
-        value: formatMinutesToHours(avgSleepMins),
-        sub: 'avg/night',
+        value: latestSleepMin ? formatMinutesToHours(latestSleepMin) : '--',
+        sub: 'last night',
         icon: Moon,
         color: 'text-indigo-600 bg-indigo-50',
         trend: sleepTrend,
       },
       {
         label: 'Heart Rate',
-        value: avgBpm ? `${avgBpm} bpm` : '--',
-        sub: 'avg resting',
+        value: latestBpm ? `${latestBpm} bpm` : '--',
+        sub: 'resting',
         icon: HeartPulse,
         color: 'text-red-600 bg-red-50',
         trend: hrTrend,
@@ -244,13 +260,14 @@ export default function HealthDataPage() {
       {
         label: 'Weight',
         value: latestWeight ? `${latestWeight.weightKg.toFixed(1)} kg` : '--',
-        sub: latestWeight ? `BMI ${latestWeight.bmi.toFixed(1)}` : '',
+        sub: latestWeight?.bmi ? `BMI ${latestWeight.bmi.toFixed(1)}` : '',
         icon: Weight,
         color: 'text-emerald-600 bg-emerald-50',
         trend: weightTrend,
       },
     ];
-  }, [activities, sleeps, hrDaily, weights, hasData]);
+  }, [hasData, latestActivity, latestSleep, latestHr, latestWeight,
+      activities, sleeps, hrDaily, weights]);
 
   // ── Chart Data ────────────────────────────────────────────────────
 
@@ -318,7 +335,7 @@ export default function HealthDataPage() {
       { name: 'Sleep Minute', count: dataSummary.sleepMinuteCount },
       { name: 'Heart Rate', count: dataSummary.heartrateCount },
       { name: 'Weight Log', count: dataSummary.weightLogCount },
-    ];
+    ].filter((row) => row.count > 0);
   }, [dataSummary]);
 
   return (
@@ -328,7 +345,10 @@ export default function HealthDataPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Health Data Explorer</h1>
           <p className="text-sm text-gray-500 mt-1">
-            Browse per-user health data, trends, and insights from device fact tables
+            {lastSyncAt
+              ? `Last sync ${new Date(lastSyncAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })} — health data, trends, and insights from your wearable device`
+              : 'Health data, trends, and insights from your wearable device'
+            }
           </p>
         </div>
         <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-1">

@@ -1,0 +1,257 @@
+================================================================================
+                     PERSONALIZED AI FITNESS COACH
+================================================================================
+
+PROJECT OVERVIEW
+----------------
+An AI-powered personalized fitness coaching platform built on a microservices
+architecture deployed to Google Cloud Platform (GCP). The system provides
+intelligent workout recommendations, health data analysis, voice-based
+coaching, and real-time chat interactions using machine learning models and
+a rules-based coaching engine.
+
+TECHNOLOGY STACK
+----------------
+- Backend Services:     Python (FastAPI), Docker
+- Frontend Web App:     React + TypeScript (Vite), Tailwind CSS
+- Mobile App:           React Native (TypeScript)
+- Cloud Platform:       Google Cloud Platform (Cloud Run, Cloud SQL, BigQuery)
+- Database:             PostgreSQL (via Cloud SQL), Firestore
+- ML/AI:                scikit-learn, custom ML models
+- Infrastructure:       Terraform, Docker Compose
+- API Gateway:          GCP API Gateway (OpenAPI)
+- Event Processing:     Google Cloud Functions, Pub/Sub
+- Authentication:       Firebase Auth
+
+
+================================================================================
+                          PROJECT STRUCTURE
+================================================================================
+
+ai-fitness-coach/
+|
+|-- apps/                          # Client Applications
+|   |-- ai-fitness-coach/          # Web Application (React + Vite + TypeScript)
+|   |   |-- src/                   # React source code (components, pages, hooks)
+|   |   |-- config/                # App configuration files
+|   |   |-- Dockerfile             # Docker build for web app
+|   |   |-- package.json           # Node.js dependencies
+|   |   |-- vite.config.ts         # Vite bundler configuration
+|   |   |-- tailwind.config.js     # Tailwind CSS configuration
+|   |   |-- firebase.json          # Firebase Hosting config
+|   |   `-- nginx.conf             # Nginx reverse proxy config
+|   |
+|   `-- mobile-rn/                 # Mobile Application (React Native)
+|       |-- app/                   # App screens and navigation
+|       |-- android/               # Android native project
+|       |-- ios/                   # iOS native project
+|       |-- __tests__/             # Mobile app tests
+|       |-- App.tsx                # Main app entry point
+|       `-- package.json           # Node.js dependencies
+|
+|-- services/                      # Backend Microservices (Python/FastAPI)
+|   |-- admin-service/             # Admin dashboard & system management
+|   |-- chat-service/              # AI chat interactions & conversation mgmt
+|   |-- coaching-service/          # AI coaching engine & recommendations
+|   |-- health-service/            # Health data ingestion & processing
+|   |-- knowledge-service/         # RAG-based knowledge retrieval
+|   |-- ml-prediction-service/     # ML model serving & predictions
+|   |-- rules-service/             # Rules engine for coaching logic
+|   |-- user-service/              # User profiles & authentication
+|   `-- voice-service/             # Voice-based coaching interactions
+|   
+|   Each service follows a standard layout:
+|     |-- src/                     # Source code (routes, models, services)
+|     |-- tests/                   # Unit and integration tests
+|     |-- config/                  # Service-specific configuration
+|     |-- docs/                    # API documentation (OpenAPI specs)
+|     |-- Dockerfile               # Docker build file
+|     |-- docker-compose.yml       # Local development compose
+|     |-- requirements.txt         # Python dependencies
+|     |-- deploy.sh                # GCP deployment script
+|     `-- .env.production          # Production environment variables
+|
+|-- functions/                     # Google Cloud Functions
+|   |-- analytics-function/        # Processes analytics events to BigQuery
+|   |   |-- src/                   # Function source code
+|   |   |-- tests/                 # Function tests
+|   |   `-- config/                # BigQuery schemas & config
+|   |
+|   `-- notification-function/     # Push notification processing
+|       |-- src/                   # Function source code
+|       |-- tests/                 # Function tests
+|       `-- config/                # Notification templates & config
+|
+|-- infrastructure/                # Infrastructure & Deployment
+|   |-- docker/                    # Shared Docker configurations
+|   |-- gateway/                   # GCP API Gateway configuration
+|   |-- gcp-config/                # GCP project settings & IAM
+|   |-- scripts/                   # Deployment automation scripts
+|   |-- seed-knowledge/            # Knowledge base seed data (for RAG)
+|   `-- terraform/                 # Terraform IaC definitions
+|
+|-- shared/                        # Shared Code Libraries
+|   |-- __init__.py                # Python package marker
+|   |-- contracts/                 # Shared API contracts & event schemas
+|   |   |-- events/                # Pub/Sub event schemas
+|   |   `-- models/                # Shared data models
+|   |
+|   `-- libraries/                 # Reusable Python libraries
+|       |-- auth/                  # Authentication/authorization utilities
+|       `-- db/                    # Database access layer (SQLAlchemy, Alembic)
+|           |-- models/            # ORM model definitions
+|           `-- alembic/           # Database migration scripts
+|
+|-- ml_training/                   # Machine Learning Training Pipeline
+|   |-- features/                  # Feature engineering & data loading
+|   |-- train_adherence_model.py   # Workout adherence prediction model
+|   |-- train_fatigue_model.py     # Fatigue detection model
+|   |-- train_intervention_model.py# Coaching intervention model
+|   `-- requirements.txt           # ML training dependencies
+|
+|-- lib/                           # Additional Shared Libraries
+|   `-- shared/                    # Cross-service shared utilities
+|
+|-- scripts/                       # Project-Level Utility Scripts
+|   |-- local-start.sh / .bat      # Start all services locally
+|   |-- local-stop.sh / .bat       # Stop all services
+|   |-- local-reset.sh / .bat      # Reset local environment
+|   |-- local-logs.sh / .bat       # View service logs
+|   `-- migrate_device_user_ids.py # Data migration utility
+|
+|
+|-- deploy-gcp.sh                  # Full platform deployment (Bash)
+|-- deploy-gcp.ps1                 # Full platform deployment (PowerShell)
+|-- rebuild-and-deploy.ps1         # Rebuild Docker images & redeploy
+|-- pytest.ini                     # Pytest configuration
+|-- .dockerignore                  # Docker build exclusions
+|-- .gitignore                     # Git exclusions
+`-- .gitattributes                 # Git file attribute settings
+
+
+================================================================================
+                        SERVICE DESCRIPTIONS
+================================================================================
+
+ADMIN-SERVICE
+  System administration, prompt management, and platform configuration.
+  Manages AI prompt templates, system settings, and user administration.
+
+CHAT-SERVICE
+  Handles real-time AI chat conversations between users and the fitness
+  coach. Manages conversation history, context, and AI model interactions.
+
+COACHING-SERVICE
+  Core AI coaching engine that generates personalized workout plans,
+  nutrition advice, and fitness recommendations based on user data,
+  health metrics, and goals.
+
+HEALTH-SERVICE
+  Ingests and processes health data from wearable devices (Apple Watch,
+  Fitbit, Garmin). Normalizes data across device types and stores it for
+  analysis. Supports CSV upload and API-based data sync.
+
+KNOWLEDGE-SERVICE
+  RAG (Retrieval-Augmented Generation) service for fitness and nutrition
+  knowledge. Uses vector embeddings to retrieve relevant information to
+  enhance AI coaching responses.
+
+ML-PREDICTION-SERVICE
+  Serves trained machine learning models for real-time predictions
+  including workout adherence, fatigue detection, and coaching
+  intervention timing.
+
+RULES-SERVICE
+  Rule-based coaching logic engine. Evaluates user health data against
+  configurable rules to trigger alerts, recommendations, and coaching
+  interventions.
+
+USER-SERVICE
+  User profile management, authentication, preferences, and goal
+  tracking. Integrates with Firebase Auth for identity management.
+
+VOICE-SERVICE
+  Voice-based coaching interface. Processes voice inputs and generates
+  spoken coaching responses for hands-free workout guidance.
+
+
+================================================================================
+                        HOW TO RUN LOCALLY
+================================================================================
+
+PREREQUISITES
+  - Python 3.11+
+  - Node.js 18+ and npm
+  - Docker Desktop
+  - Google Cloud SDK (gcloud CLI)
+
+BACKEND SERVICES (Docker Compose)
+  1. Navigate to any service directory:
+       cd services/<service-name>
+  2. Copy environment template:
+       cp .env.example .env.local  (if available)
+  3. Start the service:
+       docker-compose up --build
+
+  Or start all services at once:
+       scripts/local-start.sh      (Linux/Mac)
+       scripts/local-start.bat     (Windows)
+
+WEB APPLICATION
+  1. Navigate to the web app:
+       cd apps/ai-fitness-coach
+  2. Install dependencies:
+       npm install
+  3. Start development server:
+       npm run dev
+  4. Open browser at http://localhost:5173
+
+MOBILE APPLICATION
+  1. Navigate to the mobile app:
+       cd apps/mobile-rn
+  2. Install dependencies:
+       npm install
+  3. Provide Firebase Configuration:
+       - Place 'google-services.json' in apps/mobile-rn/android/app/
+       - Place 'GoogleService-Info.plist' in apps/mobile-rn/ios/MobileRN/
+  4. Provide Environment Variables:
+       - Create '.env' following the project standards.
+  5. Start Metro bundler:
+       npx react-native start
+  6. Run on device/emulator:
+       npx react-native run-android
+       npx react-native run-ios
+
+RUNNING TESTS
+  Backend services:
+       cd services/<service-name>
+       pytest
+
+  Web app:
+       cd apps/ai-fitness-coach
+       npm test
+
+  Cloud Functions:
+       cd functions/<function-name>
+       pytest
+
+
+================================================================================
+                        DEPLOYMENT (GCP)
+================================================================================
+
+The platform is deployed to Google Cloud Platform using:
+  - Cloud Run for containerized microservices
+  - Cloud SQL (PostgreSQL) for relational data
+  - Firestore for real-time data
+  - BigQuery for analytics
+  - Cloud Functions for event processing
+  - Firebase Hosting for the web application
+  - GCP API Gateway for unified API routing
+  - Terraform for infrastructure provisioning
+
+Full deployment:
+  deploy-gcp.sh       (Linux/Mac)
+  deploy-gcp.ps1      (Windows PowerShell)
+
+================================================================================

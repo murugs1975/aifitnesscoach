@@ -232,7 +232,7 @@ def sample_chat_interaction_ai_response():
         "response_time_ms": 250,
         "sentiment_score": 0.85,
         "metadata": {
-            "model_version": "claude-3",
+            "model_version": "gemini-pro",
             "tokens_used": 120,
         }
     }

@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from sqlalchemy import select, delete, desc
+from sqlalchemy import select, delete, desc, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shared.libraries.db.models.user import User, UserDevice
@@ -247,7 +247,7 @@ class DeviceService:
     async def trigger_sync(
         self, user_id: str, device_id: str
     ) -> SyncHistoryEntry:
-        """Create an on-demand sync job for a device."""
+        """Create an on-demand sync job for a device and dispatch to health-service."""
         async with async_session() as session:
             result = await session.execute(
                 select(UserDevice).where(
@@ -263,6 +263,21 @@ class DeviceService:
                 raise ValueError("Device is not connected")
 
             now = datetime.now(timezone.utc)
+
+            # Cancel any existing stuck "queued" jobs for this device so they
+            # don't linger indefinitely in the history panel.
+            await session.execute(
+                update(HealthSyncJob)
+                .where(HealthSyncJob.user_id == user_id)
+                .where(HealthSyncJob.platform == device.provider)
+                .where(HealthSyncJob.status == "queued")
+                .values(
+                    status="failed",
+                    error="Cancelled \u2014 superseded by new sync request",
+                    completed_at=now,
+                )
+            )
+
             job = HealthSyncJob(
                 id=uuid.uuid4().hex,
                 user_id=user_id,
@@ -283,12 +298,49 @@ class DeviceService:
             logger.info(
                 f"Created on-demand sync job {job.id} for device {device_id}"
             )
+
+            # Dispatch to health-service for actual data pull, passing job.id so
+            # health-service reuses the same DB record instead of creating a duplicate.
+            await self._dispatch_to_health_service(user_id, device.provider, job.id)
+
             return SyncHistoryEntry(
                 sync_id=job.id,
                 platform=job.platform,
                 status=job.status,
                 metrics_synced=0,
                 started_at=job.started_at,
+            )
+
+    async def _dispatch_to_health_service(
+        self, user_id: str, platform: str, job_id: str
+    ) -> None:
+        """Call health-service to trigger the actual data sync.
+
+        Passes job_id so health-service reuses the pre-created HealthSyncJob
+        record instead of creating a second orphaned record.
+        """
+        import os
+        import httpx
+
+        health_service_url = os.getenv(
+            "HEALTH_SERVICE_URL", "http://localhost:8002"
+        )
+
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                response = await client.post(
+                    f"{health_service_url}/health/{user_id}/sync",
+                    json={"platform": platform, "force": False, "syncId": job_id},
+                    headers={"X-Internal-Service": "user-service"},
+                )
+                if response.status_code not in (200, 202):
+                    logger.warning(
+                        f"Health service sync trigger returned {response.status_code}"
+                    )
+        except Exception as e:
+            # Log but don't fail — the sync job record is already created
+            logger.warning(
+                f"Failed to dispatch sync to health-service: {e}"
             )
 
     async def get_sync_history(

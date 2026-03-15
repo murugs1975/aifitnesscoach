@@ -1,7 +1,0 @@
-import{j as e}from"./query-B-KKUZlh.js";import{L as t}from"./vendor-CZNiwgwS.js";import{A as s}from"./arrow-left-DELzuSgH.js";import{d as a}from"./index-Dw7jflf1.js";import"./firebase-DL0DJOK0.js";import"./charts-SYAAzUh2.js";/**
- * @license lucide-react v0.312.0 - ISC
- *
- * This source code is licensed under the ISC license.
- * See the LICENSE file in the root directory of this source tree.
- */const r=a("Home",[["path",{d:"m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",key:"y5dka4"}],["polyline",{points:"9 22 9 12 15 12 15 22",key:"e2us08"}]]);function d(){return e.jsx("div",{className:"min-h-screen flex items-center justify-center bg-gray-50 px-4",children:e.jsxs("div",{className:"text-center",children:[e.jsx("h1",{className:"text-9xl font-bold text-gray-200",children:"404"}),e.jsx("h2",{className:"mt-4 text-3xl font-bold text-gray-900",children:"Page not found"}),e.jsx("p",{className:"mt-2 text-gray-500",children:"Sorry, we couldn't find the page you're looking for."}),e.jsxs("div",{className:"mt-8 flex items-center justify-center gap-4",children:[e.jsxs("button",{onClick:()=>window.history.back(),className:"btn-secondary",children:[e.jsx(s,{className:"w-4 h-4 mr-2"}),"Go back"]}),e.jsxs(t,{to:"/dashboard",className:"btn-primary",children:[e.jsx(r,{className:"w-4 h-4 mr-2"}),"Go to Dashboard"]})]})]})})}export{d as default};
-//# sourceMappingURL=NotFoundPage-C_f4hkUV.js.map

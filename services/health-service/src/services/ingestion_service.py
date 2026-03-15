@@ -74,6 +74,7 @@ TABLE_CONFIGS = {
             "fairly_active_minutes", "lightly_active_minutes",
             "sedentary_minutes", "calories",
         ],
+        "has_updated_at": True,
     },
     "hourly_activity": {
         "model": HourlyActivity,
@@ -96,18 +97,21 @@ TABLE_CONFIGS = {
         "update_cols": [
             "total_sleep_records", "total_minutes_asleep", "total_time_in_bed",
         ],
+        "has_updated_at": True,
     },
     "sleep_minute": {
         "model": SleepMinute,
         "constraint": "uq_sleep_minute",
         "key_cols": ("user_id", "log_id", "recorded_at"),
         "update_cols": ["sleep_value"],
+        "has_updated_at": True,
     },
     "heartrate": {
         "model": Heartrate,
         "constraint": "uq_heartrate",
         "key_cols": ("user_id", "recorded_at"),
         "update_cols": ["bpm"],
+        "has_updated_at": True,
     },
     "weight_log": {
         "model": WeightLog,
@@ -117,6 +121,7 @@ TABLE_CONFIGS = {
             "recorded_at", "weight_kg", "weight_lbs", "fat_pct",
             "bmi", "is_manual_report",
         ],
+        "has_updated_at": True,
     },
 }
 
@@ -140,12 +145,32 @@ async def _upsert_batch(
     cfg = TABLE_CONFIGS[table_name]
     batch = _deduplicate_batch(batch, cfg["key_cols"])
     stmt = pg_insert(cfg["model"]).values(batch)
-    stmt = stmt.on_conflict_do_update(
-        constraint=cfg["constraint"],
-        set_={col: stmt.excluded[col] for col in cfg["update_cols"]},
-    )
+    set_ = {col: stmt.excluded[col] for col in cfg["update_cols"]}
+
+    if cfg.get("has_updated_at"):
+        # Always refresh updated_at so get_sync_records can correlate rows to a sync job.
+        set_["updated_at"] = text("now()")
+        # Deduplication: only run the UPDATE (and advance updated_at) when at least one
+        # metric column actually changed. Identical rows are skipped at the DB level.
+        table = cfg["model"].__table__
+        tbl_ref = f"{table.schema}.{table.name}" if table.schema else table.name
+        dedup_where = " OR ".join(
+            f"EXCLUDED.{c} IS DISTINCT FROM {tbl_ref}.{c}"
+            for c in cfg["update_cols"]
+        )
+        stmt = stmt.on_conflict_do_update(
+            constraint=cfg["constraint"],
+            set_=set_,
+            where=text(dedup_where),
+        )
+    else:
+        stmt = stmt.on_conflict_do_update(
+            constraint=cfg["constraint"],
+            set_=set_,
+        )
+
     result = await session.execute(stmt)
-    return result.rowcount if result.rowcount else len(batch)
+    return result.rowcount
 
 
 class IngestionService:

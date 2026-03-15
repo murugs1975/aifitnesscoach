@@ -21,8 +21,8 @@ set -e
 
 # ── Add installed tools to PATH (winget installs need this) ──────────────────
 # Use Windows 8.3 short path to avoid spaces in "Cloud SDK"
-export PATH="/c/Users/murughas/AppData/Local/Google/CLOUDS~1/google-cloud-sdk/bin:$PATH"
-export PATH="/c/Users/murughas/AppData/Local/Microsoft/WinGet/Packages/Hashicorp.Terraform_Microsoft.Winget.Source_8wekyb3d8bbwe:$PATH"
+export PATH="/c/Users/ms/AppData/Local/Google/CLOUDS~1/google-cloud-sdk/bin:$PATH"
+export PATH="/c/Users/ms/AppData/Local/Microsoft/WinGet/Packages/Hashicorp.Terraform_Microsoft.Winget.Source_8wekyb3d8bbwe:$PATH"
 
 # Verify tools are reachable
 if ! command -v gcloud &>/dev/null; then
